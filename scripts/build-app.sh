@@ -72,6 +72,7 @@ iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 rm -rf "$ICONSET"
 
 TIMESTAMP="--timestamp"
+RUNTIME="--options runtime"
 [ "${PARROT_TIMESTAMP:-}" = "none" ] && TIMESTAMP="--timestamp=none"
 
 if [ -n "$IDENTITY" ]; then
@@ -81,6 +82,10 @@ else
     echo "! no Developer ID Application identity; ad-hoc signing."
     echo "  Permissions will not survive the next build, and the app can't be notarized."
     SIGN_AS="-"
+    # The hardened runtime loads only libraries signed by the app's own team.
+    # An ad-hoc signature has no team, so Sparkle would not load and the app
+    # would not start.
+    RUNTIME=""
     TIMESTAMP="--timestamp=none"
 fi
 
@@ -93,10 +98,10 @@ for nested in \
     "$SPARKLE/Autoupdate" \
     "$SPARKLE/Updater.app" \
     "$APP/Contents/Frameworks/Sparkle.framework"; do
-    codesign --force --options runtime $TIMESTAMP --preserve-metadata=entitlements \
+    codesign --force $RUNTIME $TIMESTAMP --preserve-metadata=entitlements \
         --sign "$SIGN_AS" "$nested"
 done
-codesign --force --options runtime $TIMESTAMP \
+codesign --force $RUNTIME $TIMESTAMP \
     --entitlements packaging/Parrot.entitlements \
     --sign "$SIGN_AS" "$APP"
 

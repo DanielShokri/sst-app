@@ -29,6 +29,8 @@ jobs:
       - name: Build Parrot.app
         run: |
           scripts/build-app.sh "0.0.0-dev.${GITHUB_RUN_NUMBER}"
+          # The packaged app starts, with its libraries, and knows its models.
+          build/Parrot.app/Contents/MacOS/parrot models list | grep "★ tinyasr-he-en"
           ditto -c -k --keepParent build/Parrot.app Parrot.zip
 
       - uses: actions/upload-artifact@v4
