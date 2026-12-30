@@ -2,7 +2,7 @@ import CoreML
 import Foundation
 import WhisperKit
 
-package actor WhisperKitTranscriber: Transcriber {
+package actor WhisperKitTranscriber: LoadableTranscriber {
     let modelID: String
     private let model: TranscriptionModel
     let tuning: WhisperTuning

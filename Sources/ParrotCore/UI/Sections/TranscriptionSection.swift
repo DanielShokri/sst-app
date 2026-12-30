@@ -8,10 +8,12 @@ struct TranscriptionSection: View {
     /// A model loading behind the one in use, after a change here.
     @ObservedObject private var loading = ModelLoadStatus.shared
 
-    /// Every language Whisper knows, by name in the user's language.
-    private static let languages: [(code: String, name: String)] = SpokenLanguage.whisperLanguages
-        .map { (code: $0, name: SpokenLanguage.displayName($0)) }
-        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    /// Every language `model` knows, by name in the user's language.
+    private static func languages(of model: TranscriptionModel?) -> [(code: String, name: String)] {
+        (model?.supportedLanguages ?? [])
+            .map { (code: $0, name: SpokenLanguage.displayName($0)) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
 
     private var selectedModel: TranscriptionModel? {
         store.current.model.id.flatMap(ModelRegistry.find) ?? ModelRegistry.recommended()
@@ -72,7 +74,7 @@ struct TranscriptionSection: View {
                 )) {
                     // A model not on the Mac yet downloads when chosen; the
                     // arrow says so without words.
-                    if WhisperKitTranscriber.isCached(model) {
+                    if model.isCached {
                         Text(Self.shortName(model))
                     } else {
                         Label(Self.shortName(model), systemImage: "arrow.down.circle")
@@ -97,6 +99,7 @@ struct TranscriptionSection: View {
     /// How each model trades speed for accuracy, measured with
     /// `parrot-bench transcription` on an M4 Pro (#43).
     private static let tradeOff: [String: String] = [
+        "tinyasr-he-en": "Lightest",
         "whisper-base.en": "Fastest",
         "whisper-small.en": "More accurate, slower",
         "whisper-small": "Fast",
@@ -106,7 +109,14 @@ struct TranscriptionSection: View {
     /// "Fastest · English only · 145 MB". Not shown while the model loads:
     /// the progress line under the menu says that instead.
     private func summary(_ model: TranscriptionModel) -> String {
-        let languages = model.isMultilingual ? "99 languages" : "English only"
+        let languages: String
+        if !model.isMultilingual {
+            languages = "English only"
+        } else if model.languages.contains("multi") {
+            languages = "99 languages"
+        } else {
+            languages = model.languages.map { SpokenLanguage.displayName($0) }.formatted(.list(type: .and))
+        }
         let size = model.sizeMB >= 1000
             ? String(format: "%.1f GB", Double(model.sizeMB) / 1000)
             : "\(model.sizeMB) MB"
@@ -119,17 +129,17 @@ struct TranscriptionSection: View {
         text.prefix(1).uppercased() + text.dropFirst()
     }
 
-    /// Automatic, then every language by name. A saved code Whisper does not
+    /// Automatic, then every language by name. A saved code the model does not
     /// know shows as Automatic, which is how it is treated.
     @ViewBuilder private var languagePicker: some View {
         let multilingual = selectedModel?.isMultilingual ?? false
         let code = store.current.language.code?.lowercased()
-        let selected = code.flatMap { SpokenLanguage.whisperLanguages.contains($0) ? $0 : nil }
+        let selected = code.flatMap { selectedModel?.supportedLanguages.contains($0) == true ? $0 : nil }
         PillRow("Language") {
             PillMenu(title: selected.map { SpokenLanguage.displayName($0) } ?? "Automatic") {
                 languageToggle("Automatic", nil, selected: selected)
                 Divider()
-                ForEach(Self.languages, id: \.code) { language in
+                ForEach(Self.languages(of: selectedModel), id: \.code) { language in
                     languageToggle(language.name, language.code, selected: selected)
                 }
             }

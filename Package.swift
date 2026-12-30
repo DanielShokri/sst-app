@@ -15,10 +15,18 @@ let package = Package(
         .package(url: "https://github.com/sparkle-project/Sparkle.git", from: "2.6.0"),
     ],
     targets: [
+        // tinyasr's C library, prebuilt for Apple silicon by
+        // scripts/build-tinyasr.sh, and a Swift wrapper around it.
+        .binaryTarget(name: "CTinyASR", path: "Vendor/CTinyASR.xcframework"),
+        .target(name: "TinyASR", dependencies: ["CTinyASR"]),
+        // Unpacks tinyasr's gzipped model files.
+        .target(name: "CGunzip", linkerSettings: [.linkedLibrary("z")]),
         // All behaviour: capture, hotkey, transcription, pipeline, settings, UI.
         .target(
             name: "ParrotCore",
             dependencies: [
+                "TinyASR",
+                "CGunzip",
                 .product(name: "WhisperKit", package: "argmax-oss-swift"),
                 .product(name: "Sparkle", package: "Sparkle"),
             ]
@@ -43,7 +51,9 @@ let package = Package(
         // Unit tests against ParrotCore.
         .testTarget(
             name: "ParrotTests",
-            dependencies: ["ParrotCore"]
+            dependencies: ["ParrotCore", "TinyASR"],
+            // Read from the source tree, by path.
+            exclude: ["Fixtures"]
         ),
         // Unit tests for the benchmarks' pure parts.
         .testTarget(

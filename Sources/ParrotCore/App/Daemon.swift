@@ -59,7 +59,7 @@ public enum Daemon {
             MicrophoneAccess.requestIfUndetermined()
         }
 
-        let transcriber = WhisperKitTranscriber(model: chosenModel)
+        let transcriber = chosenModel.makeTranscriber()
 
         try MainActor.assumeIsolated {
             try runLoop(model: chosenModel, transcriber: transcriber, settings: settings, options: options)
@@ -83,7 +83,7 @@ public enum Daemon {
     @MainActor
     private static func runLoop(
         model: TranscriptionModel,
-        transcriber: WhisperKitTranscriber,
+        transcriber: any LoadableTranscriber,
         settings: SettingsStore,
         options: DaemonOptions
     ) throws {

@@ -38,7 +38,7 @@ enum Onboarding {
     }
 
     /// Languages many people dictate in, offered right after the Mac's own.
-    static let commonLanguages = ["en", "es", "fr", "de", "it", "pt", "zh", "ja", "ko", "hi", "ar"]
+    static let commonLanguages = ["en", "he", "es", "fr", "de", "it", "pt", "zh", "ja", "ko", "hi", "ar"]
 
     /// The Languages menu: the Mac's languages first, then the common ones
     /// not already listed, then every other Whisper language under More
@@ -77,9 +77,8 @@ enum Onboarding {
     ///
     /// Ticking exactly the Mac's languages leaves `language.spoken` unset, so
     /// it keeps following the Mac. The model changes only when it can't hear
-    /// the languages: any language besides English on an English-only model
-    /// switches to multilingual Small. English only keeps the current model,
-    /// which for a new user is the recommended Base.
+    /// one of the languages: then it switches to multilingual Small. Hebrew
+    /// and English keep a new user on the recommended tinyasr.
     static func apply(
         hotkey: HotkeyKey,
         languages: [String],
@@ -91,13 +90,13 @@ enum Onboarding {
         let mac = preferred.filter(SpokenLanguage.whisperLanguages.contains)
         next.language.spoken = Set(languages) == Set(mac) ? nil : languages
         let current = settings.model.id.flatMap(ModelRegistry.find) ?? ModelRegistry.recommended()
-        if languages.contains(where: { $0 != "en" }), current?.isMultilingual != true {
+        if !languages.allSatisfy({ current?.supportedLanguages.contains($0) == true }) {
             next.model.id = multilingualModel
         }
         next.onboarding.completed = true
         return next
     }
 
-    /// The model picked when the user speaks more than English.
+    /// The model picked when the current one lacks a language the user speaks.
     static let multilingualModel = "whisper-small"
 }

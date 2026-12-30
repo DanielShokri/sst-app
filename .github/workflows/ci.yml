@@ -1,0 +1,38 @@
+# Tests every pull request on a Mac, then builds Parrot.app and attaches it to
+# the run as Parrot.zip. The app is ad-hoc signed: macOS asks before its first
+# launch, and forgets its permissions when a newer build replaces it.
+name: ci
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test
+        env:
+          PARROT_TEST_MODELS: "1"
+        run: swift test
+
+      - name: Build Parrot.app
+        run: |
+          scripts/build-app.sh "0.0.0-dev.${GITHUB_RUN_NUMBER}"
+          ditto -c -k --keepParent build/Parrot.app Parrot.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Parrot
+          path: Parrot.zip
+          retention-days: 14

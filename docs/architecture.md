@@ -32,7 +32,7 @@ Parrot is a macOS menu-bar dictation app. Hold a key, speak, release, and the tr
 3. **Minimal surface.** A menu-bar item, a small recording pill, and one settings window. No dock icon, no main window.
 4. **Your words.** A custom dictionary biases the model toward the names and terms you use, and fixes what it still gets wrong.
 5. **Trustworthy by construction.** Transcript text is never written to logs or disk. The app is signed and notarized, so permissions survive updates.
-6. **Pluggable engines.** Whisper (WhisperKit) today, Parakeet and Apple SpeechAnalyzer behind the same protocol.
+6. **Pluggable engines.** tinyasr and Whisper (WhisperKit) today, Parakeet and Apple SpeechAnalyzer behind the same protocol.
 
 ### 1.2 — Non-goals
 
@@ -45,6 +45,9 @@ Parrot is a macOS menu-bar dictation app. Hold a key, speak, release, and the tr
 
 ```
 Package.swift
+  CTinyASR        binary      tinyasr's C library, prebuilt by scripts/build-tinyasr.sh
+  TinyASR         library     Swift wrapper around CTinyASR: detect a language, transcribe
+  CGunzip         library     unpacks tinyasr's gzipped model files
   ParrotCore      library     all behaviour: capture, hotkey, transcription, pipeline, settings, UI
   parrot          executable  thin entry point: ArgumentParser commands that call into ParrotCore
   ParrotTests     tests       unit tests against ParrotCore
@@ -98,6 +101,8 @@ Sources/ParrotCore/
     Transcriber.swift           protocol and TranscriptionContext
     TranscriberTimings.swift    where a transcription spent its time, per stage
     WhisperKitTranscriber.swift
+    TinyASRTranscriber.swift    the default engine: Hebrew or English, chosen per dictation
+    TinyASRFiles.swift          its model files: pinned downloads, checked and unpacked
     WhisperTuning.swift         compute units and decoding options, each measured with `parrot-bench transcription`
     SpokenLanguage.swift        the language each dictation decodes in: the setting, or detection among the user's languages (pure, tested)
     LanguageDetector.swift      Whisper's language detection with only the user's languages competing
@@ -223,7 +228,7 @@ Parrot needs Microphone and Accessibility. macOS keys both grants to the app's c
 
 A grant belongs to the process that asked: `parrot setup` grants the terminal, which covers foreground runs, but the launch-at-login daemon needs its own. So the daemon asks for itself. Without Accessibility it keeps running with "grant Accessibility to start" in the menu bar and starts the hotkey as soon as the grant appears; it never exits over it, because an exit would either leave the user with nothing running or, under a relaunching supervisor, re-fire the prompt.
 
-Parrot.app never shows a system prompt unannounced. At launch it opens the onboarding window (`UI/OnboardingWindow.swift`) until the user has been through it once, and afterwards while either grant is missing. One page sets the hotkey and the languages the user speaks, and lists both permissions, each with its own Allow button: the microphone prompt (or the Microphone pane once denied), and the Accessibility prompt with its pane, so the two system prompts never stack. Get Started saves the hotkey and languages, moves an English-only model to multilingual Small when another language is ticked, and sets `onboarding.completed`; closing the window sets the flag without saving. The rules are in `App/Onboarding.swift`, pure and tested. "Grant Permissions…" in the menu bar reopens the window while a grant is missing. A foreground `parrot run` has no window: it shows the Accessibility prompt once when it starts the hotkey and requests an undecided microphone at startup.
+Parrot.app never shows a system prompt unannounced. At launch it opens the onboarding window (`UI/OnboardingWindow.swift`) until the user has been through it once, and afterwards while either grant is missing. One page sets the hotkey and the languages the user speaks, and lists both permissions, each with its own Allow button: the microphone prompt (or the Microphone pane once denied), and the Accessibility prompt with its pane, so the two system prompts never stack. Get Started saves the hotkey and languages, moves to multilingual Small when a ticked language is one the current model lacks, and sets `onboarding.completed`; closing the window sets the flag without saving. The rules are in `App/Onboarding.swift`, pure and tested. "Grant Permissions…" in the menu bar reopens the window while a grant is missing. A foreground `parrot run` has no window: it shows the Accessibility prompt once when it starts the hotkey and requests an undecided microphone at startup.
 
 ## 10. Decision log
 

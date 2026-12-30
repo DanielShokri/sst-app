@@ -71,7 +71,7 @@ struct BenchTranscription: ParsableCommand {
 
     @Option(name: .long, help: "Timed runs per file.") var runs: Int = 10
 
-    @Option(name: .long, help: "Model id to use. Defaults to the recommended model.") var model: String?
+    @Option(name: .long, help: "Model id to use. Defaults to whisper-base.en.") var model: String?
 
     @Option(name: .long, help: "Prompt text to use instead of the dictionary's example sentence.") var prompt: String?
 

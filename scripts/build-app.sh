@@ -52,6 +52,7 @@ cp packaging/Info.plist "$APP/Contents/Info.plist"
 plutil -replace CFBundleShortVersionString -string "$VERSION" "$APP/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$VERSION" "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
+cp Vendor/tinyasr-LICENSE "$APP/Contents/Resources/tinyasr-LICENSE"
 
 # SwiftPM's resource bundles (swift-transformers' fallback tokenizer
 # configs, swift-crypto's privacy manifest) are left out, as they were from

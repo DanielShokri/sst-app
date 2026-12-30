@@ -2,7 +2,7 @@ import Foundation
 
 enum Engine: String, Codable {
     case whisperKit
-    case parakeet
+    case tinyASR
 }
 
 package struct TranscriptionModel: Codable {

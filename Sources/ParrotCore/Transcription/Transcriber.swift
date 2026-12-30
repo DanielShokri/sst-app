@@ -12,6 +12,38 @@ protocol Transcriber: Sendable {
     func transcribe(_ audio: [Float], context: TranscriptionContext) async throws -> Transcript
 }
 
+/// A transcriber whose model loads before the first dictation and is freed
+/// when another replaces it (#43). `TranscriptionModel.makeTranscriber` picks the one for
+/// a model.
+protocol LoadableTranscriber: Transcriber {
+    /// Loads the model, downloading it first if needed. `progress` gets the
+    /// download's fraction done, 0 to 1. Does nothing once loaded.
+    func warmUp(progress: (@Sendable (Double) -> Void)?) async throws
+    /// Frees the model for good: a later `warmUp` loads nothing.
+    func unload() async
+}
+
+extension LoadableTranscriber {
+    func warmUp() async throws { try await warmUp(progress: nil) }
+}
+
+extension TranscriptionModel {
+    func makeTranscriber() -> any LoadableTranscriber {
+        switch engine {
+        case .whisperKit: return WhisperKitTranscriber(model: self)
+        case .tinyASR: return TinyASRTranscriber(model: self)
+        }
+    }
+
+    /// True if the model is already on this Mac.
+    var isCached: Bool {
+        switch engine {
+        case .whisperKit: return WhisperKitTranscriber.isCached(self)
+        case .tinyASR: return TinyASRTranscriber.isCached()
+        }
+    }
+}
+
 /// What the transcriber is told about the dictation beyond the audio.
 /// Features fill these fields; engines use what they support.
 package struct TranscriptionContext: Equatable, Sendable {

@@ -62,7 +62,14 @@ final class OnboardingTests: XCTestCase {
         XCTAssertEqual(Onboarding.apply(hotkey: .fn, languages: ["en"], preferred: ["en"], to: turbo).model.id, "whisper-large-v3-turbo")
     }
 
-    func testAnotherLanguageMovesAnEnglishOnlyModelToSmall() {
+    func testHebrewAndEnglishKeepTheRecommendedModel() {
+        XCTAssertNil(Onboarding.apply(hotkey: .fn, languages: ["en", "he"], preferred: ["en"], to: Settings()).model.id)
+        var base = Settings()
+        base.model.id = "whisper-base.en"
+        XCTAssertEqual(Onboarding.apply(hotkey: .fn, languages: ["en", "he"], preferred: ["en"], to: base).model.id, "whisper-small")
+    }
+
+    func testALanguageTheModelLacksMovesItToSmall() {
         XCTAssertEqual(Onboarding.apply(hotkey: .fn, languages: ["en", "es"], preferred: ["en"], to: Settings()).model.id, "whisper-small")
         var turbo = Settings()
         turbo.model.id = "whisper-large-v3-turbo"

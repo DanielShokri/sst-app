@@ -82,9 +82,14 @@ enum TranscriptionBench {
             print("--runs must be at least 1")
             throw SilentExit(64)
         }
-        guard let model = options.model.map(ModelRegistry.find) ?? ModelRegistry.recommended() else {
+        guard let model = ModelRegistry.find(options.model ?? "whisper-base.en") else {
             print("unknown model: \(options.model ?? "")")
             throw SilentExit(1)
+        }
+        // The stages and tuning measured here are Whisper's.
+        guard model.id.hasPrefix("whisper-") else {
+            print("\(model.id) is not a Whisper model; this benchmark measures only those")
+            throw SilentExit(64)
         }
         guard WhisperKitTranscriber.isCached(model) else {
             print("\(model.id) is not downloaded; run: parrot models download \(model.id)")

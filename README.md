@@ -7,7 +7,9 @@
 
 # parrot
 
-Hold `fn`, speak, release. Your words appear at the cursor. On-device dictation for macOS.
+Hold `fn`, speak, release. Your words appear at the cursor. On-device dictation for macOS, in Hebrew and English.
+
+This is a private copy of [humanitas-labs/parrot](https://github.com/humanitas-labs/parrot) (MIT) that runs [tinyasr](https://github.com/dkaraush/tinyasr), Telegram's small speech model, by default. The downloads and in-app updates described below are upstream's; build this copy from source (section 6).
 
 ## 1. Install
 
@@ -28,6 +30,8 @@ Requires macOS 14+ on Apple Silicon. Parrot is signed and notarized, so permissi
 3. Release. The transcript is pasted at the cursor, usually within 200–300 ms, and your clipboard is restored.
 
 Choose **Launch at login** in **Settings…** to start Parrot with your Mac. A tap shorter than 0.3 s, or a hold with another modifier, is ignored, so shortcuts on the hotkey still work. If `fn` is mapped to input source or emoji, `parrot doctor` shows how to fix it.
+
+Parrot hears whether each dictation is in Hebrew or English. To always use one, choose it under **Language** in Settings. Each dictation is transcribed in one language, so words of the other inside it come out less reliably.
 
 To dictate in another language, choose a multilingual model in Settings (⌘, from the menu), then either one Language or Automatic. Automatic detects which of the languages under **Languages** each dictation is in, and never picks one you haven't listed. The list starts as your Mac's languages.
 
@@ -53,7 +57,7 @@ Add your names and technical terms to `~/.config/parrot/dictionary`, a plain-tex
 
 ## 5. How it works
 
-WhisperKit runs Whisper on the Apple Neural Engine via CoreML, AVAudioEngine captures the mic, a CGEventTap watches the hotkey, and a synthesized ⌘V pastes the result. Nothing leaves your Mac, and logs never contain what you said. See [docs/architecture.md](docs/architecture.md).
+tinyasr runs on the CPU (a 77 MB download); the Whisper models in Settings run on the Apple Neural Engine through WhisperKit. AVAudioEngine captures the mic, a CGEventTap watches the hotkey, and a synthesized ⌘V pastes the result. Nothing leaves your Mac, and logs never contain what you said. See [docs/architecture.md](docs/architecture.md).
 
 ## 6. Build from source
 
@@ -64,4 +68,4 @@ scripts/dev-install.sh      # build, sign, install Parrot.app, link the CLI
 
 ## 7. License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The tinyasr library in `Vendor/` and its models are under the [Apache License 2.0](Vendor/tinyasr-LICENSE).
