@@ -111,12 +111,12 @@ final class DictionaryReplacerTests: XCTestCase {
         XCTAssertNil(dictionary.example(for: "en"))
     }
 
-    func testProcessorAppliesTheStoresDictionary() async throws {
+    func testProcessorAppliesTheStoresDictionary() throws {
         let dir = try TemporaryDirectory()
         let file = dir.url.appendingPathComponent("dictionary")
         try "PostHog\n".write(to: file, atomically: true, encoding: .utf8)
         let processor = DictionaryProcessor(store: DictionaryStore(file: file, log: { _ in }))
-        let processed = await processor.process(Transcript(text: "open posthog"))
+        let processed = processor.process(Transcript(text: "open posthog"))
         XCTAssertEqual(processed, Transcript(text: "open PostHog"))
     }
 }
