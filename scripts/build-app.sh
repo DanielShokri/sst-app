@@ -18,7 +18,9 @@
 # builds. Without an identity the app is ad-hoc signed and every build is a
 # new identity; the script says so.
 #
-#   PARROT_SIGN_IDENTITY   signing identity (default: the keychain's Developer ID)
+#   PARROT_SIGN_IDENTITY   signing identity (default: the keychain's Developer ID),
+#                          a name or a SHA-1. A self-signed one keeps the
+#                          grants too (scripts/import-certificate.sh)
 #   PARROT_TIMESTAMP=none  skip the secure timestamp (local builds, offline);
 #                          notarization needs it, so releases leave this unset
 #   PARROT_BUILD_DIR       output directory (default: build)
@@ -78,6 +80,15 @@ RUNTIME="--options runtime"
 if [ -n "$IDENTITY" ]; then
     echo "→ signing as $IDENTITY"
     SIGN_AS="$IDENTITY"
+    case "$IDENTITY" in
+    "Developer ID Application"*) ;;
+    *)
+        # A self-signed certificate has no team, and the hardened runtime loads
+        # only libraries of the app's own team: Sparkle would not load.
+        RUNTIME=""
+        TIMESTAMP="--timestamp=none"
+        ;;
+    esac
 else
     echo "! no Developer ID Application identity; ad-hoc signing."
     echo "  Permissions will not survive the next build, and the app can't be notarized."
