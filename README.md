@@ -26,6 +26,8 @@ brew tap danielshokri/parrot https://github.com/DanielShokri/sst-app
 brew install --cask danielshokri/parrot/parrot
 ```
 
+If Parrot is already in Applications, add `--force` to the last line; Homebrew doesn't replace an app it didn't install.
+
 Then allow the microphone and Accessibility. The first start downloads the speech model (77 MB).
 
 Apple has not notarized the app. Both commands install it so that it opens without a warning. If you download [Parrot.zip](https://github.com/DanielShokri/sst-app/releases/latest/download/Parrot.zip) in a browser instead, macOS blocks the first launch: choose **Open Anyway** in System Settings → Privacy & Security.
