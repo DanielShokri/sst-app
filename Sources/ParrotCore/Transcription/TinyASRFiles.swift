@@ -2,8 +2,8 @@ import CGunzip
 import CryptoKit
 import Foundation
 
-/// One of the files tinyasr needs, as published in its repository: gzipped,
-/// and checked against a pinned checksum before it is unpacked.
+/// One of the files tinyasr needs, as its authors publish them: gzipped, and
+/// checked against a pinned checksum before it is unpacked.
 struct TinyASRFile: Equatable {
     /// The unpacked file's name. The download adds ".gz".
     let name: String
@@ -12,8 +12,10 @@ struct TinyASRFile: Equatable {
     let size: Int
     /// The languages to recognize with it; empty for the shared files.
     var languages: [String] = []
+    /// Whether Hugging Face has this same version of the file.
+    var isOnHuggingFace = true
 
-    /// The commit the files come from. scripts/build-tinyasr.sh builds the
+    /// The tinyasr commit the files match. scripts/build-tinyasr.sh builds the
     /// library from the same one, so the two always match.
     static let revision = "c2e03f26442ab2e4b9e14c3919a85eede2f86d84"
 
@@ -44,12 +46,18 @@ struct TinyASRFile: Equatable {
     static let detector = TinyASRFile(
         name: "tinylid.bin",
         sha256: "3c5a84e8ef21c8245f07a9fe1f3ea2c0bf1366b2a2db7ecc26668d491ecf8e79",
-        size: 3_878_012
+        size: 3_878_012,
+        isOnHuggingFace: false
     )
     static let all = packs + [vad, detector]
 
-    var url: URL {
-        URL(string: "https://raw.githubusercontent.com/dkaraush/tinyasr/\(Self.revision)/models/\(name).gz")!
+    /// Where to download it, tried in order. Hugging Face comes first: it is
+    /// meant for files this size, while GitHub limits downloads per network
+    /// and then answers 429. The checksum holds for both.
+    var urls: [URL] {
+        let huggingFace = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/\(name).gz"
+        let gitHub = "https://raw.githubusercontent.com/dkaraush/tinyasr/\(Self.revision)/models/\(name).gz"
+        return (isOnHuggingFace ? [huggingFace, gitHub] : [gitHub]).map { URL(string: $0)! }
     }
 
     /// Where the unpacked files live. The revision is in the path, so a newer
@@ -85,12 +93,20 @@ struct TinyASRFile: Equatable {
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
+    /// Fetches a URL into a temporary file the caller deletes, reporting the
+    /// bytes received so far.
+    typealias Download = (URL, @escaping @Sendable (Int64) -> Void) async throws -> URL
+
     /// Downloads and installs whichever of `files` are missing. `progress`
-    /// gets the fraction done over all of them, 0 to 1.
+    /// gets the fraction done over all of them, 0 to 1. After a file fails
+    /// everywhere, tries again after each of `pauses`, in seconds. Files already
+    /// installed stay when a later one fails, so a retry picks up from there.
     static func fetchMissing(
         _ files: [TinyASRFile] = all,
         in directory: URL = directory,
-        progress: (@Sendable (Double) -> Void)? = nil
+        progress: (@Sendable (Double) -> Void)? = nil,
+        pauses: [Double] = [3, 10, 30],
+        download: Download = FileDownload.run
     ) async throws {
         let missing = files.filter { !$0.isPresent(in: directory) }
         guard !missing.isEmpty else { return }
@@ -102,14 +118,38 @@ struct TinyASRFile: Equatable {
         for file in missing {
             try Task.checkCancellation()
             let before = done
-            let archive = try await FileDownload.run(file.url) { bytes in
+            try await file.fetch(into: directory, pauses: pauses, download: download) { bytes in
                 progress?(min(1, (before + Double(bytes)) / total))
             }
-            defer { try? FileManager.default.removeItem(at: archive) }
-            try file.install(archive, in: directory)
             done += Double(file.size)
             progress?(min(1, done / total))
         }
+    }
+
+    /// Installs the file from the first of `urls` that delivers it intact.
+    private func fetch(
+        into directory: URL,
+        pauses: [Double],
+        download: Download,
+        onBytes: @escaping @Sendable (Int64) -> Void
+    ) async throws {
+        var failure: Error = TinyASRFileError.http(0)
+        for pause in [0] + pauses {
+            if pause > 0 { try await Task.sleep(nanoseconds: UInt64(pause * 1_000_000_000)) }
+            for url in urls {
+                do {
+                    let archive = try await download(url, onBytes)
+                    defer { try? FileManager.default.removeItem(at: archive) }
+                    try install(archive, in: directory)
+                    return
+                } catch {
+                    try Task.checkCancellation()
+                    Log.warning("\(name) from \(url.host ?? "?"): \(error)")
+                    failure = error
+                }
+            }
+        }
+        throw failure
     }
 }
 

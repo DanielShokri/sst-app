@@ -98,6 +98,49 @@ final class TinyASRTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path), ["a.gz"])
     }
 
+    func testAFailedOrDamagedDownloadFallsBackToTheNextSource() async throws {
+        let sum = SHA256.hash(data: gzipped).map { String(format: "%02x", $0) }.joined()
+        let file = file(sha256: sum)
+        let good = gzipped
+        let scratch = dir.appendingPathComponent("downloads")
+        let target = dir.appendingPathComponent("installed")
+        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+        XCTAssertEqual(file.urls.count, 2)
+
+        func write(_ data: Data) throws -> URL {
+            let url = scratch.appendingPathComponent(UUID().uuidString)
+            try data.write(to: url)
+            return url
+        }
+        for firstFails in [true, false] {
+            try? FileManager.default.removeItem(at: target)
+            var asked: [URL] = []
+            try await TinyASRFile.fetchMissing([file], in: target) { url, _ in
+                asked.append(url)
+                if asked.count > 1 { return try write(good) }
+                if firstFails { throw TinyASRFileError.http(429) }
+                return try write(Data("not the file".utf8))
+            }
+            XCTAssertEqual(asked, Array(file.urls.prefix(2)))
+            XCTAssertTrue(file.isPresent(in: target))
+        }
+
+        // Both sources fail, once per try.
+        try FileManager.default.removeItem(at: target)
+        var tries = 0
+        do {
+            try await TinyASRFile.fetchMissing([file], in: target, pauses: [0.01]) { _, _ in
+                tries += 1
+                throw TinyASRFileError.http(429)
+            }
+            XCTFail("expected the download to fail")
+        } catch {
+            XCTAssertEqual(error as? TinyASRFileError, .http(429))
+        }
+        XCTAssertEqual(tries, 4)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: scratch.path), [])
+    }
+
     // MARK: - The real thing
 
     /// Downloads the models (77 MB) and transcribes a recording in each
