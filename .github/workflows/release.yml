@@ -1,8 +1,8 @@
 # Publishes a new version whenever something is merged into main. Every
-# installed Parrot finds it within hours and updates itself.
+# installed Daber finds it within hours and updates itself.
 #
-# The release holds Parrot.zip for a first install, and the update: a signed
-# Parrot-<version>.zip with appcast.xml, which the app reads from
+# The release holds Daber.zip for a first install, and the update: a signed
+# Daber-<version>.zip with appcast.xml, which the app reads from
 # releases/latest/download/appcast.xml (SUFeedURL in packaging/Info.plist).
 #
 # Needs one repository secret, under Settings ▸ Secrets and variables ▸ Actions:
@@ -13,7 +13,7 @@ name: release
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "docs/**", "site/**", "Casks/**", install.sh]
+    paths-ignore: ["**.md", "docs/**", "Casks/**", install.sh]
 
 permissions:
   contents: write
@@ -49,17 +49,19 @@ jobs:
       - name: Build
         run: |
           set -euo pipefail
-          export PARROT_SIGN_IDENTITY="$(scripts/import-certificate.sh "$RUNNER_TEMP/keys")"
+          export DABER_SIGN_IDENTITY="$(scripts/import-certificate.sh "$RUNNER_TEMP/keys")"
           scripts/build-app.sh "$VERSION"
-          build/Parrot.app/Contents/MacOS/parrot --version
-          scripts/make-appcast.sh build/Parrot.app "$RUNNER_TEMP/keys/sparkle.key" \
+          build/Daber.app/Contents/MacOS/daber --version
+          # install.sh installs only this signature.
+          codesign --verify --deep --strict -R="$(sed -n "s/^SIGNED='\(.*\)'$/\1/p" install.sh)" build/Daber.app
+          scripts/make-appcast.sh build/Daber.app "$RUNNER_TEMP/keys/sparkle.key" \
             "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION" dist
           rm -rf "$RUNNER_TEMP/keys"
-          cp "dist/Parrot-$VERSION.zip" dist/Parrot.zip
+          cp "dist/Daber-$VERSION.zip" dist/Daber.zip
 
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Parrot $VERSION" --generate-notes \
-            "dist/Parrot.zip" "dist/Parrot-$VERSION.zip" dist/appcast.xml
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Daber $VERSION" --generate-notes \
+            "dist/Daber.zip" "dist/Daber-$VERSION.zip" dist/appcast.xml

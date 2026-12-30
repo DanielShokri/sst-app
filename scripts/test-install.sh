@@ -1,37 +1,60 @@
 #!/usr/bin/env bash
-# Installs the published app on a CI machine with install.sh and with Homebrew,
-# and checks that macOS doesn't hold its first launch.
-#   scripts/test-install.sh
+# Installs a built Daber.app on a CI machine with install.sh and with
+# Homebrew, and checks that macOS doesn't hold its first launch.
+#   scripts/test-install.sh build/Daber.app
+#
+# Both normally download the latest release and install.sh checks its
+# certificate; here they get this app from this machine instead.
 
 set -euo pipefail
+BUILT="$(cd "$1" && pwd)"
 cd "$(dirname "$0")/.."
-APP=/Applications/Parrot.app
+APP=/Applications/Daber.app
+OLD=/Applications/Parrot.app
+PORT=8124
+RELEASE="https://github.com/DanielShokri/sst-app/releases/latest/download"
+WORK="$(mktemp -d)"
 
 opens() {
     if xattr -r "$APP" | grep -q com.apple.quarantine; then echo "✗ $1: marked as downloaded"; exit 1; fi
     [ "${2:-}" = running ] || open "$APP"
     for _ in $(seq 30); do
-        if pgrep -f "^$APP/Contents/MacOS/parrot" >/dev/null; then echo "✓ $1: Parrot opens"; return; fi
+        if pgrep -f "^$APP/Contents/MacOS/daber" >/dev/null; then echo "✓ $1: Daber opens"; return; fi
         sleep 1
     done
-    echo "✗ $1: Parrot didn't start"; exit 1
+    echo "✗ $1: Daber didn't start"; exit 1
 }
 
-bash < install.sh
+mkdir "$WORK/www"
+ditto -c -k --keepParent "$BUILT" "$WORK/www/Daber.zip"
+python3 -m http.server "$PORT" --directory "$WORK/www" >/dev/null 2>&1 &
+SERVER=$!
+trap 'kill $SERVER; pkill -f "^$APP/" || true' EXIT
+
+grep -q 'certificate leaf = H"[0-9a-f]\{40\}"' install.sh
+sed -e "s|$RELEASE|http://localhost:$PORT|" -e 's| and certificate leaf = H"[0-9a-f]*"||' install.sh > "$WORK/install.sh"
+grep -q "localhost" "$WORK/install.sh"
+
+ditto "$BUILT" "$OLD"
+bash < "$WORK/install.sh"
 opens "install.sh" running
-bash < install.sh
+[ ! -e "$OLD" ] || { echo "✗ install.sh left Parrot.app behind"; exit 1; }
+bash < "$WORK/install.sh"
 opens "install.sh over a running copy" running
-pkill -x parrot; rm -rf "$APP"
+sed -i '' 's|identifier "[^"]*"|identifier "someone.else"|' "$WORK/install.sh"
+if bash < "$WORK/install.sh"; then echo "✗ install.sh accepted another app"; exit 1; fi
+opens "install.sh refused another signature" running
+pkill -f "^$APP/"; sleep 1; rm -rf "$APP"
 
 # The tap as it will be after this change is merged.
-TAP="$(mktemp -d)"
-git init -q -b main "$TAP"
-cp -R Casks "$TAP/"
-git -C "$TAP" add .
-git -C "$TAP" -c user.name=ci -c user.email=ci@localhost commit -qm tap
-brew tap danielshokri/parrot "$TAP"
-brew install --cask danielshokri/parrot/parrot
+git init -q -b main "$WORK/tap"
+cp -R Casks "$WORK/tap/"
+sed -i '' "s|$RELEASE|http://localhost:$PORT|" "$WORK/tap/Casks/daber.rb"
+git -C "$WORK/tap" add .
+git -C "$WORK/tap" -c user.name=ci -c user.email=ci@localhost commit -qm tap
+brew tap danielshokri/daber "$WORK/tap"
+brew install --cask danielshokri/daber/daber
 opens "Homebrew"
-brew uninstall --cask danielshokri/parrot/parrot
+brew uninstall --cask danielshokri/daber/daber
 [ ! -e "$APP" ] || { echo "✗ Homebrew left the app behind"; exit 1; }
 echo "✓ Homebrew: uninstalled"

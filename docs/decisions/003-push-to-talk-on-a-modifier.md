@@ -2,7 +2,7 @@
 
 Last updated: `2026.12.30`
 
-> Tap the hotkey, speak, tap again; or, as a setting, hold it while speaking. The hotkey is one modifier, several modifiers together, or a key with or without modifiers. The event tap listens to modifier changes only, and macOS itself reports the other hotkeys, so Parrot never sees what the user types.
+> Tap the hotkey, speak, tap again; or, as a setting, hold it while speaking. The hotkey is one modifier, several modifiers together, or a key with or without modifiers. The event tap listens to modifier changes only, and macOS itself reports the other hotkeys, so Daber never sees what the user types.
 
 ## 1. Decision
 
@@ -13,11 +13,11 @@ Last updated: `2026.12.30`
 - **Any other hotkey is registered with macOS** through Carbon's `RegisterEventHotKey` (`ShortcutRegistration`). macOS matches it, reports its press and release, and keeps it from the focused app. A key that types something needs ⌃, ⌥ or ⌘ with it, or the user could no longer type it.
 - **The event tap is `flagsChanged`-only and listen-only.** It never subscribes to key-down or key-up events and never swallows events.
 - **Shortcuts on the hotkey do not produce text.** A capture shorter than 0.3 s is discarded without transcribing, and a recording on modifiers is cancelled if another modifier changes while they are held.
-- **Recording a hotkey reads keys in Parrot's own window only**, through a local event monitor that exists while the user records. The current hotkey is off meanwhile.
+- **Recording a hotkey reads keys in Daber's own window only**, through a local event monitor that exists while the user records. The current hotkey is off meanwhile.
 
 ## 2. Rationale
 
-A tap that sees key-down events sees every keystroke, including passwords; that is keylogger surface Parrot does not need. A modifier-only tap cannot see the C in ⌘C, which is why side-specific shortcuts are handled with the short-capture and chord rules rather than by inspecting keys.
+A tap that sees key-down events sees every keystroke, including passwords; that is keylogger surface Daber does not need. A modifier-only tap cannot see the C in ⌘C, which is why side-specific shortcuts are handled with the short-capture and chord rules rather than by inspecting keys.
 
 Until 2026.12 only single modifiers were allowed, because a listen-only tap cannot stop other keys from also reaching the focused app. `RegisterEventHotKey` can, and needs no tap. It is old API without a replacement, and is what menu-bar apps use for global shortcuts. It takes no fn, so fn combines with other modifiers only.
 

@@ -3,7 +3,7 @@
 #   scripts/build-tinyasr.sh
 #
 # Only needed to move to a newer tinyasr: the built library is checked in, so
-# building Parrot needs no Rust. Needs git and cargo with the
+# building Daber needs no Rust. Needs git and cargo with the
 # aarch64-apple-darwin target (rustup target add aarch64-apple-darwin).
 # After changing REVISION, update TinyASRFile (revision, checksums) too: the
 # library and the model files must match.
