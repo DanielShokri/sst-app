@@ -1,5 +1,5 @@
-# Tests every pull request on a Mac, then builds Parrot.app and attaches it to
-# the run as Parrot.zip. The app is ad-hoc signed: macOS asks before its first
+# Tests every pull request on a Mac, then builds Daber.app and attaches it to
+# the run as Daber.zip. The app is ad-hoc signed: macOS asks before its first
 # launch, and forgets its permissions when a newer build replaces it.
 name: ci
 
@@ -24,21 +24,24 @@ jobs:
 
       - name: Test
         env:
-          PARROT_TEST_MODELS: "1"
+          DABER_TEST_MODELS: "1"
         run: swift test
 
       - name: Update the app for real
         run: scripts/test-update.sh
 
-      - name: Build Parrot.app
+      - name: Build Daber.app
         run: |
           scripts/build-app.sh "0.0.0-dev.${GITHUB_RUN_NUMBER}"
           # The packaged app starts, with its libraries, and knows its model.
-          build/Parrot.app/Contents/MacOS/parrot models list | grep "tinyasr-he-en"
-          ditto -c -k --keepParent build/Parrot.app Parrot.zip
+          build/Daber.app/Contents/MacOS/daber models list | grep "tinyasr-he-en"
+          ditto -c -k --keepParent build/Daber.app Daber.zip
+
+      - name: Install with the script and with Homebrew
+        run: scripts/test-install.sh build/Daber.app
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Parrot
-          path: Parrot.zip
+          name: Daber
+          path: Daber.zip
           retention-days: 14

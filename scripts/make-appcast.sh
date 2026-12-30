@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Zips a signed Parrot.app and writes the signed appcast that offers it as an
-# update: <out>/Parrot-<version>.zip and <out>/appcast.xml.
-#   scripts/make-appcast.sh Parrot.app sparkle.key download-url out
+# Zips a signed Daber.app and writes the signed appcast that offers it as an
+# update: <out>/Daber-<version>.zip and <out>/appcast.xml.
+#   scripts/make-appcast.sh Daber.app sparkle.key download-url out
 #
 # The appcast holds only this version; every installed app reads the latest.
 
@@ -10,7 +10,7 @@ APP="$1" KEY="$2" URL="${3%/}/" OUT="$4"
 cd "$(dirname "$0")/.."
 SPARKLE_BIN=.build/artifacts/sparkle/Sparkle/bin
 VERSION="$(plutil -extract CFBundleVersion raw "$APP/Contents/Info.plist")"
-ZIP="$OUT/Parrot-$VERSION.zip"
+ZIP="$OUT/Daber-$VERSION.zip"
 
 mkdir -p "$OUT"
 ditto -c -k --keepParent "$APP" "$ZIP"

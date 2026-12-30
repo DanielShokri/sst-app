@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds the release binary and wraps it in a signed Parrot.app.
-#   scripts/build-app.sh [version]        → build/Parrot.app
+# Builds the release binary and wraps it in a signed Daber.app.
+#   scripts/build-app.sh [version]        → build/Daber.app
 #
 # The version (a tag such as v0.1.0 or 0.1.0) goes into
 # CFBundleShortVersionString and CFBundleVersion. Without one it comes from
@@ -12,51 +12,51 @@
 # hardened runtime, as notarization requires.
 #
 # Signs with the first "Developer ID Application" identity in the keychain,
-# with the hardened runtime and packaging/Parrot.entitlements. The
+# with the hardened runtime and packaging/Daber.entitlements. The
 # designated requirement then names the bundle ID and the team, not a
 # cdhash, so macOS keeps the Microphone and Accessibility grants across
 # builds. Without an identity the app is ad-hoc signed and every build is a
 # new identity; the script says so.
 #
-#   PARROT_SIGN_IDENTITY   signing identity (default: the keychain's Developer ID),
+#   DABER_SIGN_IDENTITY   signing identity (default: the keychain's Developer ID),
 #                          a name or a SHA-1. A self-signed one keeps the
 #                          grants too (scripts/import-certificate.sh)
-#   PARROT_TIMESTAMP=none  skip the secure timestamp (local builds, offline);
+#   DABER_TIMESTAMP=none  skip the secure timestamp (local builds, offline);
 #                          notarization needs it, so releases leave this unset
-#   PARROT_BUILD_DIR       output directory (default: build)
+#   DABER_BUILD_DIR       output directory (default: build)
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VERSION="${1:-$(git describe --tags --abbrev=0 2>/dev/null || echo 0.0.0)}"
 VERSION="${VERSION#v}"
-OUT="${PARROT_BUILD_DIR:-build}"
-APP="$OUT/Parrot.app"
+OUT="${DABER_BUILD_DIR:-build}"
+APP="$OUT/Daber.app"
 
-IDENTITY="${PARROT_SIGN_IDENTITY:-$(security find-identity -v -p codesigning \
+IDENTITY="${DABER_SIGN_IDENTITY:-$(security find-identity -v -p codesigning \
     | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)}"
 
-echo "→ building parrot $VERSION (release, arm64)"
-swift build -c release --arch arm64 --product parrot
-BIN="$(swift build -c release --arch arm64 --show-bin-path)/parrot"
+echo "→ building daber $VERSION (release, arm64)"
+swift build -c release --arch arm64 --product daber
+BIN="$(swift build -c release --arch arm64 --show-bin-path)/daber"
 
 echo "→ assembling $APP"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/parrot"
+cp "$BIN" "$APP/Contents/MacOS/daber"
 # SwiftPM links Sparkle through @rpath and puts the framework beside the
 # binary; in the bundle it lives in Contents/Frameworks.
-install_name_tool -add_rpath @executable_path/../Frameworks "$APP/Contents/MacOS/parrot"
-strip -x "$APP/Contents/MacOS/parrot"
+install_name_tool -add_rpath @executable_path/../Frameworks "$APP/Contents/MacOS/daber"
+strip -x "$APP/Contents/MacOS/daber"
 mkdir -p "$APP/Contents/Frameworks"
 ditto "$(dirname "$BIN")/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
 cp packaging/Info.plist "$APP/Contents/Info.plist"
 plutil -replace CFBundleShortVersionString -string "$VERSION" "$APP/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$VERSION" "$APP/Contents/Info.plist"
 # For scripts/test-update.sh: updates from this machine, under a test key.
-if [ -n "${PARROT_FEED_URL:-}" ]; then
-    plutil -replace SUFeedURL -string "$PARROT_FEED_URL" "$APP/Contents/Info.plist"
-    plutil -replace SUPublicEDKey -string "$PARROT_UPDATE_KEY" "$APP/Contents/Info.plist"
+if [ -n "${DABER_FEED_URL:-}" ]; then
+    plutil -replace SUFeedURL -string "$DABER_FEED_URL" "$APP/Contents/Info.plist"
+    plutil -replace SUPublicEDKey -string "$DABER_UPDATE_KEY" "$APP/Contents/Info.plist"
     plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$APP/Contents/Info.plist"
 fi
 printf 'APPL????' > "$APP/Contents/PkgInfo"
@@ -67,8 +67,7 @@ cp Vendor/tinyasr-LICENSE "$APP/Contents/Resources/tinyasr-LICENSE"
 # the bare binary: their accessors look beside the .app, where a signed
 # bundle can't hold anything.
 
-# docs/assets/app-icon.png is the bird on a white rounded square, drawn by
-# scripts/make-app-icon.swift from docs/assets/icon.png.
+# docs/assets/app-icon.png is app-icon.svg drawn at 1024 px.
 ICONSET="$OUT/AppIcon.iconset"
 rm -rf "$ICONSET" && mkdir -p "$ICONSET"
 for size in 16 32 128 256 512; do
@@ -81,7 +80,7 @@ rm -rf "$ICONSET"
 
 TIMESTAMP="--timestamp"
 RUNTIME="--options runtime"
-[ "${PARROT_TIMESTAMP:-}" = "none" ] && TIMESTAMP="--timestamp=none"
+[ "${DABER_TIMESTAMP:-}" = "none" ] && TIMESTAMP="--timestamp=none"
 
 if [ -n "$IDENTITY" ]; then
     echo "→ signing as $IDENTITY"
@@ -119,7 +118,7 @@ for nested in \
         --sign "$SIGN_AS" "$nested"
 done
 codesign --force $RUNTIME $TIMESTAMP \
-    --entitlements packaging/Parrot.entitlements \
+    --entitlements packaging/Daber.entitlements \
     --sign "$SIGN_AS" "$APP"
 
 codesign --verify --deep --strict --verbose=2 "$APP"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Puts a signing certificate in a temporary keychain on a CI machine and
-# prints its SHA-1, for PARROT_SIGN_IDENTITY.
+# prints its SHA-1, for DABER_SIGN_IDENTITY.
 #   scripts/import-certificate.sh folder     (with cert.pem and key.pem)
 #
 # The certificate is self-signed. macOS still blocks the first launch, as with
@@ -11,12 +11,12 @@ set -euo pipefail
 FROM="$1"
 DIR="$(mktemp -d)"
 trap 'rm -rf "$DIR"' EXIT
-KEYCHAIN="${RUNNER_TEMP:-/tmp}/parrot-signing.keychain-db"
+KEYCHAIN="${RUNNER_TEMP:-/tmp}/daber-signing.keychain-db"
 PASSWORD="$(uuidgen)"
 
 # The system's LibreSSL writes a .p12 that `security` can read.
 /usr/bin/openssl pkcs12 -export -inkey "$FROM/key.pem" -in "$FROM/cert.pem" \
-    -name "Parrot Updates" -passout "pass:$PASSWORD" -out "$DIR/cert.p12"
+    -name "Daber Updates" -passout "pass:$PASSWORD" -out "$DIR/cert.p12"
 security create-keychain -p "$PASSWORD" "$KEYCHAIN" >&2
 security set-keychain-settings -lut 21600 "$KEYCHAIN" >&2
 security unlock-keychain -p "$PASSWORD" "$KEYCHAIN" >&2

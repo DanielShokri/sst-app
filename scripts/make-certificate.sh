@@ -17,7 +17,7 @@ distinguished_name = name
 x509_extensions = extensions
 prompt = no
 [name]
-CN = Parrot Updates
+CN = Daber Updates
 [extensions]
 basicConstraints = critical, CA:false
 keyUsage = critical, digitalSignature

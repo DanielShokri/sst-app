@@ -4,7 +4,7 @@ Last updated: `2026.09.28`
 
 > This document is the target structure. Contributors and agents working on an issue read it first: it says where each kind of change belongs, so parallel work composes instead of colliding.
 
-Parrot is a macOS menu-bar dictation app. Hold a key, speak, release, and the transcript appears at the cursor. Everything runs on the Mac: audio and text never leave it.
+Daber is a macOS menu-bar dictation app. Hold a key, speak, release, and the transcript appears at the cursor. Everything runs on the Mac: audio and text never leave it.
 
 ## Contents
 
@@ -36,7 +36,7 @@ Parrot is a macOS menu-bar dictation app. Hold a key, speak, release, and the tr
 
 ### 1.2 — Non-goals
 
-- Cross-platform. Parrot depends on CoreML and the Apple Neural Engine.
+- Cross-platform. Daber depends on CoreML and the Apple Neural Engine.
 - Cloud transcription providers.
 - Transcript history or search. Stats keep counts only.
 - Meeting recording and diarization. They may come later as a separate mode.
@@ -48,19 +48,19 @@ Package.swift
   CTinyASR        binary      tinyasr's C library, prebuilt by scripts/build-tinyasr.sh
   TinyASR         library     Swift wrapper around CTinyASR: detect a language, transcribe
   CGunzip         library     unpacks tinyasr's gzipped model files
-  ParrotCore      library     all behaviour: capture, hotkey, transcription, pipeline, settings, UI
-  parrot          executable  thin entry point: ArgumentParser commands that call into ParrotCore
-  ParrotTests     tests       unit tests against ParrotCore
+  DaberCore      library     all behaviour: capture, hotkey, transcription, pipeline, settings, UI
+  daber          executable  thin entry point: ArgumentParser commands that call into DaberCore
+  DaberTests     tests       unit tests against DaberCore
 ```
 
-`Parrot.app` wraps the `parrot` executable in a signed bundle. The same binary runs as the app (launched by `SMAppService` or from Finder) and as the CLI (through a symlink). Launching with no subcommand runs the dictation loop.
+`Daber.app` wraps the `daber` executable in a signed bundle. The same binary runs as the app (launched by `SMAppService` or from Finder) and as the CLI (through a symlink). Launching with no subcommand runs the dictation loop.
 
-The executable holds no logic beyond parsing flags and calling ParrotCore. Anything worth testing lives in ParrotCore.
+The executable holds no logic beyond parsing flags and calling DaberCore. Anything worth testing lives in DaberCore.
 
 ## 3. Layout
 
 ```
-Sources/ParrotCore/
+Sources/DaberCore/
   App/
     DictationController.swift   the dictation loop: gesture → capture → transcribe → process → deliver
     DictationObserver.swift     observer protocol and DictationResult (counts and timings, never text)
@@ -70,15 +70,15 @@ Sources/ParrotCore/
     Onboarding.swift            when the onboarding window shows, its menus, and what Get Started saves (pure, tested)
     Daemon.swift                the `run` command: startup, wiring, run loop
     Updater.swift               Sparkle auto-update, started only in the app role
-    AppLaunch.swift             the app role: bundle detection, single instance, migration off the old LaunchAgent
+    AppLaunch.swift             the app role: bundle detection, single instance
     LoginItem.swift, CommandLineLink.swift
-                                launch at login (SMAppService) and the `parrot` symlink into the bundle
+                                launch at login (SMAppService) and the `daber` symlink into the bundle
     Setup.swift, Doctor.swift, ModelCommands.swift
                                 bodies of the other commands
   Support/
-    Paths.swift                 every on-disk location Parrot uses
+    Paths.swift                 every on-disk location Daber uses
     Log.swift                   stderr logging; never logs transcript text
-    SilentExit.swift            "message printed, exit with this code", so ParrotCore needs no ArgumentParser
+    SilentExit.swift            "message printed, exit with this code", so DaberCore needs no ArgumentParser
   Settings/
     Settings.swift              Codable settings value with defaults
     SettingsStore.swift         load, atomic save, file watching, change publishing
@@ -126,22 +126,22 @@ Sources/ParrotCore/
     RecordingOverlay.swift
     OnboardingWindow.swift      hotkey, language and both permissions on one page; follows the grants live
     SettingsWindow.swift        the Settings window: header, General and Transcription on one page, laid out by hand
-    Pill.swift                  the pill buttons and menus, bird and language menu shared with the onboarding window
+    Pill.swift                  the pill buttons and menus, the Daber mark and the language menu shared with the onboarding window
     Sections/                   one view per settings section
 
-Sources/parrot/
+Sources/daber/
   main.swift                    ArgumentParser commands: run, setup, doctor, models, install
 
-Sources/parrot-bench/           developer benchmarks, never shipped in Parrot.app (`swift run -c release parrot-bench …`)
+Sources/daber-bench/           developer benchmarks, never shipped in Daber.app (`swift run -c release daber-bench …`)
   main.swift                    ArgumentParser command: capture
   CaptureBench.swift            press-to-first-sample, cold and warm, per capture mode
   InputActivity.swift           whether this process, or any, is running the input (checks the mic is off between presses)
 
-Tests/ParrotTests/
-Tests/ParrotBenchTests/
+Tests/DaberTests/
+Tests/DaberBenchTests/
 ```
 
-ParrotCore types the benchmarks need are marked `package`, visible to the package's own targets but not public API; nothing is made `public` for a benchmark.
+DaberCore types the benchmarks need are marked `package`, visible to the package's own targets but not public API; nothing is made `public` for a benchmark.
 
 Files that do not exist yet are created by the issue that needs them. The layout says where they go.
 
@@ -189,7 +189,7 @@ Features plug in at one of these points. They do not add branches to `DictationC
 
 ## 5. Settings
 
-One file: `~/.config/parrot/settings.json` (or `$XDG_CONFIG_HOME/parrot/`), a `Codable` `Settings` value. A missing key takes its default. Writes are atomic. `SettingsStore` watches the directory, so hand edits apply live, and a file that fails to parse keeps the last good settings and logs one line.
+One file: `~/.config/daber/settings.json` (or `$XDG_CONFIG_HOME/daber/`), a `Codable` `Settings` value. A missing key takes its default. Writes are atomic. `SettingsStore` watches the directory, so hand edits apply live, and a file that fails to parse keeps the last good settings and logs one line.
 
 Subsystems observe the settings they care about and reconfigure themselves. Launch at login carries no settings. CLI flags override a single foreground run and are never persisted.
 
@@ -199,10 +199,10 @@ Every location comes from `Paths`. No other code builds a path.
 
 | Location | Contents |
 |---|---|
-| `~/.config/parrot/` | `settings.json`, `dictionary` (a plain-text table; see [dictionary.md](dictionary.md)): what the user edits and may keep in dotfiles. `$XDG_CONFIG_HOME/parrot/` when that is set |
-| `~/Library/Application Support/parrot/` | `models/`, `stats.json`: downloaded data and machine state |
-| `~/Library/Logs/parrot/` | daemon logs, owner-only; timings and lengths, never transcript text |
-| `~/Library/Caches/parrot/` | `--dump-wav` debug captures, owner-only |
+| `~/.config/daber/` | `settings.json`, `dictionary` (a plain-text table; see [dictionary.md](dictionary.md)): what the user edits and may keep in dotfiles. `$XDG_CONFIG_HOME/daber/` when that is set |
+| `~/Library/Application Support/daber/` | `models/`, `stats.json`: downloaded data and machine state |
+| `~/Library/Logs/daber/` | daemon logs, owner-only; timings and lengths, never transcript text |
+| `~/Library/Caches/daber/` | `--dump-wav` debug captures, owner-only |
 
 Uninstall removes logs and caches. It leaves config and models, so a reinstall keeps the dictionary and does not download the models again.
 
@@ -214,21 +214,21 @@ Everything after the checks happens behind the menu-bar icon, so the app is neve
 
 ## 8. Rules
 
-1. Never write transcript text to logs, disk, or stats. The dictionary is the only user-authored text Parrot stores.
+1. Never write transcript text to logs, disk, or stats. The dictionary is the only user-authored text Daber stores.
 2. Every on-disk location comes from `Paths`.
 3. Every persistent preference lives in `Settings` and changes through `SettingsStore`. No `UserDefaults`, no plist flags. The one exception is state Sparkle owns (last check time, the user's auto-install choice), which Sparkle keeps in the `io.github.danielshokri.sst-app` defaults domain.
 4. New behaviour after transcription is a `TranscriptProcessor` or a `DictationObserver`, not an edit to `DictationController`.
-5. Pure logic (gesture recognition, replacement pass, settings decoding, stats aggregation) has unit tests in `ParrotTests`.
+5. Pure logic (gesture recognition, replacement pass, settings decoding, stats aggregation) has unit tests in `DaberTests`.
 6. The event tap listens to `flagsChanged` only.
 7. Shared types are extended, not reshaped. A feature adds its settings to its own `…Settings` struct in its own folder, fills existing fields of `TranscriptionContext`, and uses existing `StartupFailure` cases. Adding a field or case to a shared type is fine; renaming or restructuring one needs its own change.
 
 ## 9. Permissions
 
-Parrot needs Microphone and Accessibility. macOS keys both grants to the app's code identity. With one signing certificate and a stable bundle identifier, grants survive updates (ADR-005). With an ad-hoc signature, each new build is a new identity, and the grant silently stops applying. That is why the signed bundle matters, and why `scripts/dev-install.sh` signs local builds with the Developer ID certificate.
+Daber needs Microphone and Accessibility. macOS keys both grants to the app's code identity. With one signing certificate and a stable bundle identifier, grants survive updates (ADR-005). With an ad-hoc signature, each new build is a new identity, and the grant silently stops applying. That is why the signed bundle matters, and why `scripts/dev-install.sh` signs local builds with the Developer ID certificate.
 
-A grant belongs to the process that asked: `parrot setup` grants the terminal, which covers foreground runs, but the launch-at-login daemon needs its own. So the daemon asks for itself. Without Accessibility it keeps running with "grant Accessibility to start" in the menu bar and starts the hotkey as soon as the grant appears; it never exits over it, because an exit would either leave the user with nothing running or, under a relaunching supervisor, re-fire the prompt.
+A grant belongs to the process that asked: `daber setup` grants the terminal, which covers foreground runs, but the launch-at-login daemon needs its own. So the daemon asks for itself. Without Accessibility it keeps running with "grant Accessibility to start" in the menu bar and starts the hotkey as soon as the grant appears; it never exits over it, because an exit would either leave the user with nothing running or, under a relaunching supervisor, re-fire the prompt.
 
-Parrot.app never shows a system prompt unannounced. At launch it opens the onboarding window (`UI/OnboardingWindow.swift`) until the user has been through it once, and afterwards while either grant is missing. One page sets the hotkey and the language, and lists both permissions, each with its own Allow button: the microphone prompt (or the Microphone pane once denied), and the Accessibility prompt with its pane, so the two system prompts never stack. Get Started saves the hotkey and language and sets `onboarding.completed`; closing the window sets the flag without saving. The rules are in `App/Onboarding.swift`, pure and tested. "Grant Permissions…" in the menu bar reopens the window while a grant is missing. A foreground `parrot run` has no window: it shows the Accessibility prompt once when it starts the hotkey and requests an undecided microphone at startup.
+Daber.app never shows a system prompt unannounced. At launch it opens the onboarding window (`UI/OnboardingWindow.swift`) until the user has been through it once, and afterwards while either grant is missing. One page sets the hotkey and the language, and lists both permissions, each with its own Allow button: the microphone prompt (or the Microphone pane once denied), and the Accessibility prompt with its pane, so the two system prompts never stack. Get Started saves the hotkey and language and sets `onboarding.completed`; closing the window sets the flag without saving. The rules are in `App/Onboarding.swift`, pure and tested. "Grant Permissions…" in the menu bar reopens the window while a grant is missing. A foreground `daber run` has no window: it shows the Accessibility prompt once when it starts the hotkey and requests an undecided microphone at startup.
 
 ## 10. Decision log
 
@@ -237,7 +237,7 @@ Architecture decisions are recorded in [`decisions/`](decisions/). Each says wha
 | ADR | Decision |
 |---|---|
 | [001](decisions/001-core-library-and-extension-points.md) | Core library and extension points |
-| [002](decisions/002-settings-file.md) | Config in `~/.config/parrot`, data in Application Support |
+| [002](decisions/002-settings-file.md) | Config in `~/.config/daber`, data in Application Support |
 | [003](decisions/003-push-to-talk-on-a-modifier.md) | One hotkey, tapped or held, any key |
 | [004](decisions/004-local-data-and-privacy.md) | Local data and privacy |
 | [005](decisions/005-signed-app-identity.md) | Signed app identity |

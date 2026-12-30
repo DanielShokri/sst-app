@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "parrot",
+    name: "daber",
     platforms: [.macOS(.v14)],
     dependencies: [
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.3.0"),
         // In-app updates (#50). A binary framework: scripts/build-app.sh
-        // embeds it in Parrot.app/Contents/Frameworks and signs it.
+        // embeds it in Daber.app/Contents/Frameworks and signs it.
         .package(url: "https://github.com/sparkle-project/Sparkle.git", from: "2.6.0"),
     ],
     targets: [
@@ -19,41 +19,41 @@ let package = Package(
         .target(name: "CGunzip", linkerSettings: [.linkedLibrary("z")]),
         // All behaviour: capture, hotkey, transcription, pipeline, settings, UI.
         .target(
-            name: "ParrotCore",
+            name: "DaberCore",
             dependencies: [
                 "TinyASR",
                 "CGunzip",
                 .product(name: "Sparkle", package: "Sparkle"),
             ]
         ),
-        // Thin entry point: ArgumentParser commands that call into ParrotCore.
+        // Thin entry point: ArgumentParser commands that call into DaberCore.
         .executableTarget(
-            name: "parrot",
+            name: "daber",
             dependencies: [
-                "ParrotCore",
+                "DaberCore",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ]
         ),
-        // Developer benchmark (#52), not shipped in Parrot.app:
-        // swift run -c release parrot-bench ...
+        // Developer benchmark (#52), not shipped in Daber.app:
+        // swift run -c release daber-bench ...
         .executableTarget(
-            name: "parrot-bench",
+            name: "daber-bench",
             dependencies: [
-                "ParrotCore",
+                "DaberCore",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ]
         ),
-        // Unit tests against ParrotCore.
+        // Unit tests against DaberCore.
         .testTarget(
-            name: "ParrotTests",
-            dependencies: ["ParrotCore", "TinyASR"],
+            name: "DaberTests",
+            dependencies: ["DaberCore", "TinyASR"],
             // Read from the source tree, by path.
             exclude: ["Fixtures"]
         ),
         // Unit tests for the benchmarks' pure parts.
         .testTarget(
-            name: "ParrotBenchTests",
-            dependencies: ["parrot-bench"]
+            name: "DaberBenchTests",
+            dependencies: ["daber-bench"]
         ),
     ]
 )
