@@ -5,7 +5,8 @@ import AppKit
 /// (since we run as `.accessory` — no dock icon, no main window).
 ///
 /// The menu has named slots, top to bottom: `statusLine`, `modelLine`,
-/// `grantPermissionsItem`, `settingsItem`, `checkForUpdatesItem`, `quitItem`. Features update a slot
+/// `grantPermissionsItem`, `historyItem`, `settingsItem`, `checkForUpdatesItem`,
+/// `quitItem`. Features update a slot
 /// rather than rebuilding the menu.
 @MainActor
 final class MenuBarController {
@@ -23,6 +24,10 @@ final class MenuBarController {
     let grantPermissionsItem: NSMenuItem
     /// What `grantPermissionsItem` does; set by `OnboardingWindow`.
     var onGrantPermissions: (() -> Void)?
+    /// Slot: opens the history window through `onOpenHistory`.
+    let historyItem: NSMenuItem
+    /// Called by History…; set by the daemon, which owns the window.
+    var onOpenHistory: (() -> Void)?
     /// Slot: opens the Settings window (#41) through `onOpenSettings`.
     let settingsItem: NSMenuItem
     /// Called by Settings…; set by the daemon, which owns the window.
@@ -66,6 +71,9 @@ final class MenuBarController {
 
         menu.addItem(.separator())
 
+        historyItem = NSMenuItem(title: "History…", action: #selector(historyClicked), keyEquivalent: "")
+        menu.addItem(historyItem)
+
         settingsItem = NSMenuItem(title: "Settings…", action: #selector(settingsClicked), keyEquivalent: ",")
         menu.addItem(settingsItem)
 
@@ -86,6 +94,7 @@ final class MenuBarController {
 
         statusItem.menu = menu
         quitItem.target = self
+        historyItem.target = self
         settingsItem.target = self
         checkForUpdatesItem.target = self
         grantPermissionsItem.target = self
@@ -131,6 +140,10 @@ final class MenuBarController {
         // Menu-bar status icons are nominally 18pt tall; size the SVG to match.
         image.size = NSSize(width: 16, height: 16)
         return image
+    }
+
+    @objc private func historyClicked() {
+        onOpenHistory?()
     }
 
     @objc private func settingsClicked() {

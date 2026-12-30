@@ -36,6 +36,9 @@ package enum Paths {
     /// startup by `DictionaryMigration`.
     static var legacyDictionaryFile: URL { config.appendingPathComponent("dictionary.json") }
 
+    /// `history.json` in `appSupport`: the latest dictations (ADR-006).
+    static var historyFile: URL { appSupport.appendingPathComponent("history.json") }
+
     /// The app's stdout.
     static var daemonOutLog: URL { logs.appendingPathComponent("daber.out.log") }
 

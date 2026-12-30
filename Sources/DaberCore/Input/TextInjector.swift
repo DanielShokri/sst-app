@@ -6,8 +6,8 @@ import Foundation
 ///
 /// Paste works in every app that supports paste, including the terminals and
 /// Electron editors that ignore `type-unicode` and drop its text with no
-/// error. It borrows the clipboard for `TextInjector.settleDelay` and always
-/// restores it. `type-unicode` leaves the clipboard alone.
+/// error. It borrows the clipboard for `TextInjector.settleDelay` and then
+/// restores it, unless the user chose to keep each dictation on it. `type-unicode` leaves the clipboard alone.
 public enum InjectMode: String, CaseIterable, Sendable {
     case paste
     case typeUnicode = "type-unicode"
@@ -55,12 +55,16 @@ final class TextInjector {
         )
     }
 
-    /// Inserts `text` at the cursor.
-    func inject(_ text: String) {
+    /// Inserts `text` at the cursor. Afterwards the clipboard holds `copy`,
+    /// or what it held before when that is nil.
+    func inject(_ text: String, leaving copy: String? = nil) {
         guard !text.isEmpty else { return }
         switch mode {
-        case .paste: clipboard.paste(text)
-        case .typeUnicode: Self.typeUnicode(text)
+        case .paste:
+            clipboard.paste(text, leaving: copy)
+        case .typeUnicode:
+            Self.typeUnicode(text)
+            if let copy { clipboard.copy(copy, markers: []) }
         }
     }
 
@@ -153,8 +157,16 @@ final class PasteboardSession {
     private let postPaste: () -> Void
     private let schedule: Schedule
 
-    /// The user's clipboard while a restore is pending.
-    private var saved: PasteboardSnapshot?
+    /// What the clipboard gets once the paste was read.
+    private enum After {
+        /// The user's clipboard, as it was.
+        case restore(PasteboardSnapshot)
+        /// The dictation, as an ordinary copy.
+        case leave(String)
+    }
+
+    /// Set while the clipboard is borrowed.
+    private var after: After?
     /// The change count right after our last write.
     private var ourChangeCount = 0
     /// Bumped on every write; only the latest scheduled restore runs.
@@ -174,11 +186,15 @@ final class PasteboardSession {
         self.schedule = schedule
     }
 
-    var isRestorePending: Bool { saved != nil }
+    var isRestorePending: Bool { after != nil }
 
-    func paste(_ text: String) {
-        if saved == nil {
-            saved = pasteboard.snapshot()
+    /// Pastes `text`, then puts back the user's clipboard, or `copy` if there
+    /// is one: `text` may carry spaces that only fit the place it went to.
+    func paste(_ text: String, leaving copy: String? = nil) {
+        if let copy {
+            after = .leave(copy)
+        } else if after == nil {
+            after = .restore(pasteboard.snapshot())
         }
         pasteboard.write(text, markers: Self.transientMarkers)
         ourChangeCount = pasteboard.changeCount
@@ -192,21 +208,24 @@ final class PasteboardSession {
 
     /// Puts `text` on the clipboard to stay. Drops any pending restore, which
     /// would otherwise overwrite it.
-    func copy(_ text: String) {
-        saved = nil
+    func copy(_ text: String, markers: [String] = concealedMarkers) {
+        after = nil
         generation += 1
-        pasteboard.write(text, markers: Self.concealedMarkers)
+        pasteboard.write(text, markers: markers)
         ourChangeCount = pasteboard.changeCount
     }
 
     private func restore(ifGeneration expected: Int) {
-        guard expected == generation, let snapshot = saved else { return }
-        saved = nil
+        guard expected == generation, let after else { return }
+        self.after = nil
         guard pasteboard.changeCount == ourChangeCount else {
             Log.info("  clipboard changed during paste; not restoring")
             return
         }
-        pasteboard.restore(snapshot)
+        switch after {
+        case .restore(let snapshot): pasteboard.restore(snapshot)
+        case .leave(let text): pasteboard.write(text, markers: [])
+        }
     }
 }
 

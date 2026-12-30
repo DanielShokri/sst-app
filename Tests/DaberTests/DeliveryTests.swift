@@ -235,6 +235,31 @@ final class PasteboardSessionTests: XCTestCase {
         XCTAssertFalse(session.isRestorePending)
     }
 
+    func testLeavesTheDictationWhenAsked() {
+        session.paste(" hello ", leaving: "hello")
+        XCTAssertEqual(pasteboard.writes.last?.text, " hello ")
+        runPending()
+        XCTAssertEqual(pasteboard.writes.last?.text, "hello")
+        // An ordinary copy, which clipboard managers may keep.
+        XCTAssertEqual(pasteboard.writes.last?.markers, [])
+        XCTAssertFalse(session.isRestorePending)
+    }
+
+    func testLeavesTheLatestOfTwoDictations() {
+        session.paste("one ", leaving: "one")
+        session.paste("two ", leaving: "two")
+        runPending()
+        XCTAssertEqual(pasteboard.writes.map(\.text), ["one ", "two ", "two"])
+    }
+
+    func testAnythingCopiedMeanwhileWinsOverTheDictation() {
+        session.paste("one ", leaving: "one")
+        pasteboard.externalCopy("user copied this")
+        let theirs = pasteboard.contents
+        runPending()
+        XCTAssertEqual(pasteboard.contents, theirs)
+    }
+
     func testEmptyClipboardRestoresEmpty() {
         pasteboard.contents = PasteboardSnapshot(items: [])
         session.paste("one")

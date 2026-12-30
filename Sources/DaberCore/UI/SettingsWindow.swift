@@ -7,10 +7,12 @@ import SwiftUI
 @MainActor
 final class SettingsWindow {
     private let store: SettingsStore
+    private let showHistory: () -> Void
     private var window: NSWindow?
 
-    init(store: SettingsStore) {
+    init(store: SettingsStore, showHistory: @escaping () -> Void) {
         self.store = store
+        self.showHistory = showHistory
     }
 
     func show() {
@@ -33,7 +35,7 @@ final class SettingsWindow {
         // The header inside says it; the title still names the window in
         // Mission Control and the window switcher.
         window.titleVisibility = .hidden
-        window.contentView = NSHostingView(rootView: SettingsView(store: store))
+        window.contentView = NSHostingView(rootView: SettingsView(store: store, showHistory: showHistory))
         window.isReleasedWhenClosed = false
         window.center()
         return window
@@ -51,6 +53,7 @@ final class SettingsWindow {
 /// carry the style, as in the onboarding window.
 struct SettingsView: View {
     @ObservedObject var store: SettingsStore
+    let showHistory: () -> Void
 
     var body: some View {
         ScrollView {
@@ -76,6 +79,8 @@ struct SettingsView: View {
                 }
                 Divider()
                 TranscriptionSection(store: store)
+                Divider()
+                AfterDictationSection(store: store, showHistory: showHistory)
             }
             .padding(.horizontal, 32)
             .padding(.top, 36)

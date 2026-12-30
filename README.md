@@ -37,13 +37,17 @@ Requires macOS 14+ on Apple Silicon.
 
 1. Click into any text field.
 2. Tap `fn` and speak. A small pill at the bottom of the screen shows the mic is live. On a keyboard where `fn` does nothing (Logitech and most third-party keyboards), pick another under **Hotkey** in **Settings…**, or choose **Record Shortcut…** there and press any key or combination: ⌃⌥Space, F5, or ⌃ and ⌥ together. A key that types something needs ⌃, ⌥ or ⌘ with it. The change applies from the next press.
-3. Tap `fn` again. The transcript is pasted at the cursor, usually within 200–300 ms, and your clipboard is restored.
+3. Tap `fn` again. The transcript is pasted at the cursor, usually within 200–300 ms, and your clipboard is restored (see **Copy to clipboard** below).
 
 Choose **Launch at login** in **Settings…** to start Daber with your Mac. To hold the key while speaking instead, choose **Hold while speaking** under **Recording**. Pressing the hotkey as part of another shortcut, such as ⌥C, does not record. A tapped recording stops by itself after 10 minutes. If `fn` is mapped to input source or emoji, `daber doctor` shows how to fix it.
 
 Daber hears whether each dictation is in Hebrew or English. To always use one, choose it under **Language** in Settings. Each dictation is transcribed in one language, so words of the other inside it come out less reliably.
 
 **Cleanup** in Settings tidies each dictation before it is pasted. **Basic** removes "um", "אממ" and doubled small words, in both languages. **Full**, the default, then has Apple's on-device model fix grammar and false starts; it needs macOS 26 with Apple Intelligence on, and works for the languages Apple's model knows. Anywhere else, and whenever the model is slow or changes too much, you get Basic.
+
+**History…** in the menu bar shows your last 200 dictations, to read or copy again. They stay in one file on your Mac, and dictations into password fields are never kept. Turn off **Keep history** in Settings to stop, and **Clear All** in the history to delete them.
+
+After pasting, your clipboard is put back as it was. Turn on **Copy to clipboard** in Settings to have each dictation stay on it instead.
 
 ## 3. Dictionary
 

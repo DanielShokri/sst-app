@@ -42,9 +42,16 @@ enum DeliveryDecision: Equatable {
 @MainActor
 final class TextDelivery {
     private let injector: TextInjector
+    private let copies: () -> Bool
+    private let onDelivered: (String) -> Void
 
-    init(mode: InjectMode) {
+    /// `copies`, asked per dictation, leaves the text on the clipboard too.
+    /// `onDelivered` gets each text that was inserted or copied, so never one
+    /// spoken into a password field.
+    init(mode: InjectMode, copies: @escaping () -> Bool = { false }, onDelivered: @escaping (String) -> Void = { _ in }) {
         self.injector = TextInjector(mode: mode)
+        self.copies = copies
+        self.onDelivered = onDelivered
     }
 
     /// Throws `DeliveryError` when the transcript did not reach the cursor.
@@ -57,13 +64,15 @@ final class TextDelivery {
             let spaced = Spacing.spaced(text, before: before)
             // The kind of character only: the log never carries text.
             Log.info("  before cursor: \(before.kind)\(spaced.first == " " && text.first != " " ? " · leading space" : "")")
-            injector.inject(spaced)
+            injector.inject(spaced, leaving: copies() ? text : nil)
+            onDelivered(text)
         case .discardSecure:
             let when = focusAtStart?.isSecure == true ? "recording start" : "delivery"
             Log.info("  secure field focused at \(when); transcript discarded")
             throw DeliveryError.secureField
         case .copyToClipboard:
             injector.copyToClipboard(text)
+            onDelivered(text)
             Log.info("  focus changed during dictation; transcript copied to clipboard")
             throw DeliveryError.focusChanged
         }
