@@ -156,7 +156,7 @@ final class DictionaryParseTests: XCTestCase {
             # Words Parrot should spell your way. Replaces lists what it writes instead.
             # Separate the columns with two spaces or a tab.
 
-            Word          Replaces
+            Word      Replaces
             GitHub    git hub
 
             """)
