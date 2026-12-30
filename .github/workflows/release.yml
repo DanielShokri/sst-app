@@ -13,7 +13,7 @@ name: release
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "docs/**", "site/**"]
+    paths-ignore: ["**.md", "docs/**", "site/**", "Casks/**", install.sh]
 
 permissions:
   contents: write

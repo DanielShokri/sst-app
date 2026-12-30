@@ -13,7 +13,22 @@ This is a copy of [humanitas-labs/parrot](https://github.com/humanitas-labs/parr
 
 ## 1. Install
 
-Download [Parrot.zip](https://github.com/DanielShokri/sst-app/releases/latest/download/Parrot.zip), open it, and move Parrot to Applications. The app is not notarized by Apple, so macOS blocks the first launch: choose **Open Anyway** in System Settings → Privacy & Security. Then allow the microphone and Accessibility. The first start downloads the speech model (77 MB).
+Paste this into Terminal:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/DanielShokri/sst-app/main/install.sh | bash
+```
+
+Or use [Homebrew](https://brew.sh):
+
+```sh
+brew tap danielshokri/parrot https://github.com/DanielShokri/sst-app
+brew install --cask danielshokri/parrot/parrot
+```
+
+Then allow the microphone and Accessibility. The first start downloads the speech model (77 MB).
+
+Apple has not notarized the app. Both commands install it so that it opens without a warning. If you download [Parrot.zip](https://github.com/DanielShokri/sst-app/releases/latest/download/Parrot.zip) in a browser instead, macOS blocks the first launch: choose **Open Anyway** in System Settings → Privacy & Security.
 
 Parrot updates itself. It checks every four hours, and installs a new version once your Mac has been idle for a minute; permissions stay. **Check for Updates…** in its menu checks now.
 

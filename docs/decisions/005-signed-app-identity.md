@@ -7,7 +7,8 @@ Last updated: `2026.12.30`
 ## 1. Decision
 
 - **Bundle ID `io.github.danielshokri.sst-app`.** Upstream's was `com.humanitas.parrot`; this copy is another app.
-- **A self-signed certificate, not a Developer ID.** It is free. The app isn't notarized, so macOS blocks the first launch until the user chooses Open Anyway. Updates installed by Sparkle are not blocked.
+- **A self-signed certificate, not a Developer ID.** It is free. The app isn't notarized, so macOS blocks the first launch of a copy downloaded in a browser until the user chooses Open Anyway. Updates installed by Sparkle are not blocked.
+- **Installed with `install.sh` or Homebrew.** macOS checks apps that carry the quarantine mark. curl doesn't add it; `Casks/parrot.rb` removes the one Homebrew adds. `install.sh` checks the certificate itself before installing.
 - **Merging into `main` releases.** `release.yml` builds, signs and publishes version 1.0.N on this repository's releases, with the appcast the app reads.
 - **Updates install themselves** once downloaded, when no dictation is running and the Mac has been idle for a minute.
 - **`SMAppService` for launch at login.**
@@ -19,11 +20,11 @@ macOS keys its permission grants to the code identity. An ad-hoc signed app is a
 
 ## 3. Design Implications
 
-- Changing the bundle ID or the certificate resets every permission grant; changing the update key stops installed apps from updating.
+- Changing the bundle ID or the certificate resets every permission grant, and the certificate's hash is also in `install.sh`; changing the update key stops installed apps from updating.
 - The certificate and the update key are in `packaging/release-keys.enc`, encrypted with a random 240-bit passphrase kept in the `RELEASE_PASSPHRASE` repository secret. Whoever has the passphrase can publish updates that every installed Parrot accepts. If it leaks, make new keys; installed apps then need one manual install.
 - `scripts/test-update.sh` runs a whole update in CI, with throwaway keys.
 - No hardened runtime: it loads only libraries signed by the app's own team, and a self-signed certificate has none.
 
 ## 4. When to Revisit
 
-- More users than the owner: a Developer ID (99 USD a year) and notarization remove the first-launch block.
+- People who won't use a terminal: a Developer ID (99 USD a year) and notarization remove the first-launch block for browser downloads too.

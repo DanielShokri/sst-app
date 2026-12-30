@@ -42,3 +42,13 @@ jobs:
           name: Parrot
           path: Parrot.zip
           retention-days: 14
+
+  # Installs the version already published, the way the README says to.
+  install:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install with the script and with Homebrew
+        run: scripts/test-install.sh
