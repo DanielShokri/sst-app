@@ -65,6 +65,29 @@ final class DictationController {
         case .pressed: press()
         case .released: release()
         case .cancelled: cancel()
+        case .toggled: toggle()
+        }
+    }
+
+    /// A recording started by a tap stops by itself after this many seconds
+    /// and is transcribed, in case the second tap is forgotten.
+    static let tapLimit: TimeInterval = 10 * 60
+    private var tapLimitTask: Task<Void, Never>?
+
+    /// Decided by whether a recording is really running, so a tap after one
+    /// that failed to start tries again.
+    private func toggle() {
+        if state == .recording {
+            release()
+            return
+        }
+        press()
+        guard state == .recording else { return }
+        tapLimitTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(Self.tapLimit * 1_000_000_000))
+            guard !Task.isCancelled, let self, self.state == .recording else { return }
+            Log.info("  recording reached \(Int(Self.tapLimit / 60)) minutes; stopping")
+            self.release()
         }
     }
 
@@ -83,6 +106,7 @@ final class DictationController {
     }
 
     func release() {
+        tapLimitTask?.cancel()
         let released = CFAbsoluteTimeGetCurrent()
         let samples: [Float]
         do {
@@ -164,6 +188,7 @@ final class DictationController {
     /// hotkey switch): stop capture and transcribe nothing.
     func cancel() {
         guard state == .recording else { return }
+        tapLimitTask?.cancel()
         capture.stop()
         focusAtStart = nil
         state = inFlight > 0 ? .transcribing : .idle

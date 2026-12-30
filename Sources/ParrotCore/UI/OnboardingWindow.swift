@@ -60,7 +60,7 @@ enum OnboardingWindow {
                 language: model.language,
                 to: store.current
             ))
-            Log.info("onboarding done: hold \(model.hotkey.shortName); language \(model.language ?? "automatic")")
+            Log.info("onboarding done: hotkey \(model.hotkey.name); language \(model.language ?? "automatic")")
             self.window?.close()
         }
         self.model = model
@@ -136,6 +136,7 @@ enum OnboardingWindow {
 final class OnboardingModel: ObservableObject {
     @Published private(set) var state = PermissionState.current
     @Published var hotkey: Hotkey
+    let mode: HotkeyMode
     /// Nil for Automatic.
     @Published var language: String?
 
@@ -143,6 +144,7 @@ final class OnboardingModel: ObservableObject {
 
     init(settings: Settings) {
         hotkey = settings.hotkey.key
+        mode = settings.hotkey.mode
         language = SpokenLanguage.usable(settings.language.code)
     }
 
@@ -179,7 +181,7 @@ struct OnboardingView: View {
             Text("Parrot")
                 .font(.system(size: 24, weight: .semibold))
                 .padding(.top, 16)
-            Text("Hold a key, speak, and let go.")
+            Text(model.mode == .tap ? "Tap a key, speak, and tap it again." : "Hold a key, speak, and let go.")
                 .foregroundStyle(.secondary)
                 .padding(.top, 4)
 

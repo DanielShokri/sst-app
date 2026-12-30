@@ -7,7 +7,7 @@
 
 # parrot
 
-Hold `fn`, speak, release. Your words appear at the cursor. On-device dictation for macOS, in Hebrew and English.
+Tap `fn`, speak, tap again. Your words appear at the cursor. On-device dictation for macOS, in Hebrew and English.
 
 This is a private copy of [humanitas-labs/parrot](https://github.com/humanitas-labs/parrot) (MIT) that runs [tinyasr](https://github.com/dkaraush/tinyasr), Telegram's small speech model. The downloads and in-app updates described below are upstream's; build this copy from source (section 6).
 
@@ -26,10 +26,10 @@ Requires macOS 14+ on Apple Silicon. Parrot is signed and notarized, so permissi
 ## 2. Usage
 
 1. Click into any text field.
-2. Hold `fn` and speak. A small pill at the bottom of the screen shows the mic is live. On a keyboard where `fn` does nothing (Logitech and most third-party keyboards), pick another under **Hotkey** in **Settings…**, or choose **Record Shortcut…** there and press any key or combination: ⌃⌥Space, F5, or ⌃ and ⌥ together. A key that types something needs ⌃, ⌥ or ⌘ with it. The change applies from the next press.
-3. Release. The transcript is pasted at the cursor, usually within 200–300 ms, and your clipboard is restored.
+2. Tap `fn` and speak. A small pill at the bottom of the screen shows the mic is live. On a keyboard where `fn` does nothing (Logitech and most third-party keyboards), pick another under **Hotkey** in **Settings…**, or choose **Record Shortcut…** there and press any key or combination: ⌃⌥Space, F5, or ⌃ and ⌥ together. A key that types something needs ⌃, ⌥ or ⌘ with it. The change applies from the next press.
+3. Tap `fn` again. The transcript is pasted at the cursor, usually within 200–300 ms, and your clipboard is restored.
 
-Choose **Launch at login** in **Settings…** to start Parrot with your Mac. A tap shorter than 0.3 s, or a hold with another modifier, is ignored, so shortcuts on the hotkey still work. If `fn` is mapped to input source or emoji, `parrot doctor` shows how to fix it.
+Choose **Launch at login** in **Settings…** to start Parrot with your Mac. To hold the key while speaking instead, choose **Hold while speaking** under **Recording**. Pressing the hotkey as part of another shortcut, such as ⌥C, does not record. A tapped recording stops by itself after 10 minutes. If `fn` is mapped to input source or emoji, `parrot doctor` shows how to fix it.
 
 Parrot hears whether each dictation is in Hebrew or English. To always use one, choose it under **Language** in Settings. Each dictation is transcribed in one language, so words of the other inside it come out less reliably.
 

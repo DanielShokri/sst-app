@@ -30,14 +30,17 @@ final class HotkeyMonitor {
         case released
         /// Stop recording and discard it: a short tap, a chord, or a key switch.
         case cancelled
+        /// A tap: start recording, or stop and transcribe.
+        case toggled
     }
     enum HotkeyError: Error { case tapCreateFailed, shortcutRefused }
 
     /// How often the watchdog checks that the tap is still enabled.
     static let watchdogInterval: TimeInterval = 5
 
-    /// What is held to dictate. Change it with `setKey(_:)`.
+    /// What is pressed to dictate. Change it with `set(key:mode:)`.
     private(set) var key: Hotkey
+    private(set) var mode: HotkeyMode
     /// Set while the user records a new hotkey.
     private var isPaused = false
     private let debug: Bool
@@ -46,6 +49,10 @@ final class HotkeyMonitor {
     private var runLoopSource: CFRunLoopSource?
     private var shortcut: ShortcutRegistration?
     private var gesture = Gesture()
+    private var tapGesture = TapGesture()
+    /// `inputCount` when the hotkey went down.
+    private var inputAtPress: UInt32 = 0
+    private var isShortcutDown = false
 
     private var recovery = TapRecovery()
     private var pendingRetry: DispatchWorkItem?
@@ -59,30 +66,36 @@ final class HotkeyMonitor {
         }
     }
 
-    init(key: Hotkey = .modifier(.fn), debug: Bool = false) {
+    init(key: Hotkey = .modifier(.fn), mode: HotkeyMode = .tap, debug: Bool = false) {
         self.key = key
+        self.mode = mode
         self.debug = debug
     }
 
-    /// Switch to another key; the next press of `newKey` records. A recording
-    /// in progress on the old key is cancelled.
-    func setKey(_ newKey: Hotkey) {
-        guard newKey != key else { return }
-        cancelHold()
+    /// Switch to another key or mode, from the next press on. A recording in
+    /// progress is cancelled.
+    func set(key newKey: Hotkey, mode newMode: HotkeyMode) {
+        guard newKey != key || newMode != mode else { return }
+        cancelRecording()
         key = newKey
+        mode = newMode
         reinstall()
     }
 
     /// Ignore the hotkey while `paused`. A recording in progress is cancelled.
     func setPaused(_ paused: Bool) {
         guard paused != isPaused else { return }
-        cancelHold()
+        cancelRecording()
         isPaused = paused
         reinstall()
     }
 
-    private func cancelHold() {
-        if let action = gesture.reset() { emit(action) }
+    private func cancelRecording() {
+        tapGesture = TapGesture()
+        isShortcutDown = false
+        let action = gesture.reset()
+        // Only the controller knows whether a tap's recording is running.
+        if mode == .tap { onEvent?(.cancelled) } else if let action { emit(action) }
     }
 
     func start(onEvent: @escaping (Event) -> Void) throws {
@@ -117,7 +130,7 @@ final class HotkeyMonitor {
     private func install() throws {
         if case .shortcut(let keys) = key {
             shortcut = ShortcutRegistration(keys) { [weak self] down in
-                self?.feed(down ? .hotkeyDown(othersHeld: false) : .hotkeyUp)
+                self?.shortcutChanged(down: down)
             }
             if shortcut == nil { throw HotkeyError.shortcutRefused }
         } else {
@@ -195,11 +208,40 @@ final class HotkeyMonitor {
         if debug {
             Log.info("  [debug] modifier keycode=\(keycode) flags=\(String(flags.rawValue, radix: 16))")
         }
-        guard let input = Self.input(keycode: keycode, flags: flags, key: key, held: gesture.isHeld) else { return }
+        guard let input = Self.input(keycode: keycode, flags: flags, key: key, held: isHeld) else { return }
         feed(input)
     }
 
+    private var isHeld: Bool { mode == .tap ? tapGesture.isHeld : gesture.isHeld }
+
+    /// A shortcut is nobody else's, so its tap counts at once, on the press.
+    private func shortcutChanged(down: Bool) {
+        guard mode == .tap else {
+            feed(down ? .hotkeyDown(othersHeld: false) : .hotkeyUp)
+            return
+        }
+        if down, !isShortcutDown { onEvent?(.toggled) }
+        isShortcutDown = down
+    }
+
+    /// How many keys and mouse buttons have been pressed since login. Only a
+    /// count: it tells ⌥ from ⌥C without seeing the C (ADR-003).
+    private static var inputCount: UInt32 {
+        CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
+            &+ CGEventSource.counterForEventType(.combinedSessionState, eventType: .leftMouseDown)
+    }
+
     private func feed(_ input: Gesture.Input) {
+        if mode == .tap {
+            let now = ProcessInfo.processInfo.systemUptime
+            if case .hotkeyDown = input {
+                inputAtPress = Self.inputCount
+            } else if input == .hotkeyUp, Self.inputCount != inputAtPress {
+                _ = tapGesture.handle(.otherModifier, at: now)
+            }
+            if tapGesture.handle(input, at: now) { onEvent?(.toggled) }
+            return
+        }
         if let action = gesture.handle(input, at: ProcessInfo.processInfo.systemUptime) {
             emit(action)
         }
@@ -325,7 +367,12 @@ final class HotkeyMonitor {
         case .shortcut: return
         }
         let held = CGEventSource.flagsState(.combinedSessionState).contains(needed)
-        guard Self.resyncEvent(wasPressed: gesture.isHeld, heldNow: held) != nil else { return }
+        guard Self.resyncEvent(wasPressed: isHeld, heldNow: held) != nil else { return }
+        if mode == .tap {
+            // What happened meanwhile is unknown, so it was no tap.
+            tapGesture = TapGesture()
+            return
+        }
         feed(.hotkeyUp)
     }
 

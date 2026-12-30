@@ -27,7 +27,7 @@ Parrot is a macOS menu-bar dictation app. Hold a key, speak, release, and the tr
 
 ### 1.1 — Goals
 
-1. **Push-to-talk dictation into any app.** Hold a hotkey, speak, release, and the text lands in the focused field.
+1. **Dictation into any app.** Tap a hotkey, speak, tap again (or hold it while speaking), and the text lands in the focused field.
 2. **On-device.** No network calls for transcription. Audio never leaves the machine.
 3. **Minimal surface.** A menu-bar item, a small recording pill, and one settings window. No dock icon, no main window.
 4. **Your words.** A custom dictionary fixes the names and terms the model gets wrong.
@@ -238,6 +238,6 @@ Architecture decisions are recorded in [`decisions/`](decisions/). Each says wha
 |---|---|
 | [001](decisions/001-core-library-and-extension-points.md) | Core library and extension points |
 | [002](decisions/002-settings-file.md) | Config in `~/.config/parrot`, data in Application Support |
-| [003](decisions/003-push-to-talk-on-a-modifier.md) | Push-to-talk on a single modifier key |
+| [003](decisions/003-push-to-talk-on-a-modifier.md) | One hotkey, tapped or held, any key |
 | [004](decisions/004-local-data-and-privacy.md) | Local data and privacy |
 | [005](decisions/005-signed-app-identity.md) | Signed app identity |

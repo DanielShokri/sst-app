@@ -63,7 +63,7 @@ public enum Daemon {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
 
-        let monitor = HotkeyMonitor(key: options.hotkey ?? settings.current.hotkey.key, debug: options.debugHotkey)
+        let monitor = HotkeyMonitor(key: options.hotkey ?? settings.current.hotkey.key, mode: settings.current.hotkey.mode, debug: options.debugHotkey)
         let capture = AudioCapture(mode: options.captureMode)
         let overlay: RecordingOverlay? = options.noOverlay ? nil : RecordingOverlay()
         if let overlay {
@@ -74,7 +74,7 @@ public enum Daemon {
         let menuBar = MenuBarController(modelID: TranscriptionModel.tinyASR.id)
         let settingsWindow = SettingsWindow(store: settings)
         menuBar.onOpenSettings = { settingsWindow.show() }
-        menuBar.setHotkey(monitor.key)
+        menuBar.setHotkey(monitor.key, mode: monitor.mode)
         // Parrot.app sets up the hotkey, languages and permissions, and
         // explains each permission before macOS asks (#51).
         OnboardingWindow.startIfNeeded(store: settings, menuBar: menuBar)
@@ -131,13 +131,12 @@ public enum Daemon {
         // starting values of a foreground run.
         settings.observe { old, new in
             if old.hotkey != new.hotkey {
-                if options.hotkey != nil {
-                    Log.info("hotkey: \(new.hotkey.key.name) saved; --hotkey \(monitor.key.name) stays in effect for this run")
-                } else {
-                    monitor.setKey(new.hotkey.key)
-                    menuBar.setHotkey(new.hotkey.key)
-                    Log.info("hotkey: \(new.hotkey.key.name); hold \(new.hotkey.key.shortName) to dictate")
+                if let key = options.hotkey, old.hotkey.key != new.hotkey.key {
+                    Log.info("hotkey: \(new.hotkey.key.name) saved; --hotkey \(key.name) stays in effect for this run")
                 }
+                monitor.set(key: options.hotkey ?? new.hotkey.key, mode: new.hotkey.mode)
+                menuBar.setHotkey(monitor.key, mode: monitor.mode)
+                Log.info("hotkey: \(monitor.key.name); \(monitor.mode.verb) \(monitor.key.shortName) to dictate")
             }
             if old.language != new.language {
                 // Read per dictation by dictionaryContext.
@@ -217,7 +216,7 @@ public enum Daemon {
                 throw StartupFailure.hotkeyUnavailable(error)
             }
             menuBar.setHotkeyHealth(monitor.health)
-            Log.info("listening on \(monitor.key.shortName) hold")
+            Log.info("listening; \(monitor.mode.verb) \(monitor.key.shortName) to dictate")
         }
 
         if AXIsProcessTrusted() {

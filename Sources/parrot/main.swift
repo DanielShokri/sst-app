@@ -7,7 +7,7 @@ import ParrotCore
 struct Parrot: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "parrot",
-        abstract: "Minimal macOS dictation daemon. Hold a key (fn by default), speak, release.",
+        abstract: "Minimal macOS dictation daemon. Tap a key (fn by default), speak, tap again.",
         version: AppBundle.version,
         subcommands: [Run.self, Setup.self, Doctor.self, Models.self, Install.self],
         defaultSubcommand: Run.self
@@ -53,7 +53,7 @@ struct Run: ParsableCommand {
 
     @Option(
         name: .long,
-        help: "Push-to-talk key for this run only, overriding Settings: \(hotkeyNames).",
+        help: "Hotkey for this run only, overriding Settings: \(hotkeyNames).",
         transform: parseHotkey
     )
     var hotkey: Hotkey?

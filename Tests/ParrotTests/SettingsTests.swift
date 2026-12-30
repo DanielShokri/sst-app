@@ -53,6 +53,12 @@ final class SettingsFieldTests: XCTestCase {
         XCTAssertEqual(try decode(#"{"language": {"code": "en", "spoken": ["he"]}}"#).language.code, "en")
     }
 
+    func testHotkeyModeDecodesAndDefaultsToTap() throws {
+        XCTAssertEqual(try decode(#"{"hotkey": {"key": "fn"}}"#).hotkey.mode, .tap)
+        XCTAssertEqual(try decode(#"{"hotkey": {"mode": "hold"}}"#).hotkey.mode, .hold)
+        XCTAssertEqual(try decode(#"{"hotkey": {"mode": "bogus"}}"#).hotkey.mode, .tap)
+    }
+
     func testCleanupDecodesAndDefaultsToFull() throws {
         XCTAssertEqual(try decode("{}").cleanup.mode, .full)
         XCTAssertEqual(try decode(#"{"cleanup": {"mode": "off"}}"#).cleanup.mode, .off)
