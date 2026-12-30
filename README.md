@@ -9,7 +9,7 @@
 
 Hold `fn`, speak, release. Your words appear at the cursor. On-device dictation for macOS, in Hebrew and English.
 
-This is a private copy of [humanitas-labs/parrot](https://github.com/humanitas-labs/parrot) (MIT) that runs [tinyasr](https://github.com/dkaraush/tinyasr), Telegram's small speech model, by default. The downloads and in-app updates described below are upstream's; build this copy from source (section 6).
+This is a private copy of [humanitas-labs/parrot](https://github.com/humanitas-labs/parrot) (MIT) that runs [tinyasr](https://github.com/dkaraush/tinyasr), Telegram's small speech model. The downloads and in-app updates described below are upstream's; build this copy from source (section 6).
 
 ## 1. Install
 
@@ -26,14 +26,14 @@ Requires macOS 14+ on Apple Silicon. Parrot is signed and notarized, so permissi
 ## 2. Usage
 
 1. Click into any text field.
-2. Hold `fn` and speak. A small pill at the bottom of the screen shows the mic is live. On a keyboard where `fn` does nothing (Logitech and most third-party keyboards), choose another key under **Hotkey** in **Settings…**: left or right Option, Command, Control, or Shift. The change applies from the next press.
+2. Hold `fn` and speak. A small pill at the bottom of the screen shows the mic is live. On a keyboard where `fn` does nothing (Logitech and most third-party keyboards), pick another under **Hotkey** in **Settings…**, or choose **Record Shortcut…** there and press any key or combination: ⌃⌥Space, F5, or ⌃ and ⌥ together. A key that types something needs ⌃, ⌥ or ⌘ with it. The change applies from the next press.
 3. Release. The transcript is pasted at the cursor, usually within 200–300 ms, and your clipboard is restored.
 
 Choose **Launch at login** in **Settings…** to start Parrot with your Mac. A tap shorter than 0.3 s, or a hold with another modifier, is ignored, so shortcuts on the hotkey still work. If `fn` is mapped to input source or emoji, `parrot doctor` shows how to fix it.
 
 Parrot hears whether each dictation is in Hebrew or English. To always use one, choose it under **Language** in Settings. Each dictation is transcribed in one language, so words of the other inside it come out less reliably.
 
-To dictate in another language, choose a multilingual model in Settings (⌘, from the menu), then either one Language or Automatic. Automatic detects which of the languages under **Languages** each dictation is in, and never picks one you haven't listed. The list starts as your Mac's languages.
+**Cleanup** in Settings tidies each dictation before it is pasted. **Basic** removes "um", "אממ" and doubled small words, in both languages. **Full**, the default, then has Apple's on-device model fix grammar and false starts; it needs macOS 26 with Apple Intelligence on, and works for the languages Apple's model knows. Anywhere else, and whenever the model is slow or changes too much, you get Basic.
 
 ## 3. Dictionary
 
@@ -49,15 +49,14 @@ Add your names and technical terms to `~/.config/parrot/dictionary`, a plain-tex
 | `parrot install --launch-at-login` | Start Parrot at login |
 | `parrot install --cli` | Link `/usr/local/bin/parrot` to Parrot.app |
 | `parrot install --uninstall` | Stop launching at login and remove logs |
-| `parrot models list` | List available models |
-| `parrot --model whisper-large-v3-turbo` | Larger, multilingual model |
-| `parrot --hotkey right-option` | Use another key for this run only; Settings… changes the saved key |
+| `parrot models list` | Show the speech model and whether it is downloaded |
+| `parrot --hotkey control+option+space` | Use another hotkey for this run only; Settings… changes the saved one |
 | `parrot --no-overlay` | Hide the recording pill |
 | `parrot --inject-mode type-unicode` | Type instead of paste (leaves the clipboard alone) |
 
 ## 5. How it works
 
-tinyasr runs on the CPU (a 77 MB download); the Whisper models in Settings run on the Apple Neural Engine through WhisperKit. AVAudioEngine captures the mic, a CGEventTap watches the hotkey, and a synthesized ⌘V pastes the result. Nothing leaves your Mac, and logs never contain what you said. See [docs/architecture.md](docs/architecture.md).
+tinyasr runs on the CPU (a 77 MB download). Core Audio captures the mic, macOS reports the hotkey, and a synthesized ⌘V pastes the result. Nothing leaves your Mac, and logs never contain what you said. See [docs/architecture.md](docs/architecture.md).
 
 ## 6. Build from source
 

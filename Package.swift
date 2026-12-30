@@ -6,10 +6,6 @@ let package = Package(
     platforms: [.macOS(.v14)],
     dependencies: [
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.3.0"),
-        // WhisperKit, renamed argmax-oss-swift. 1.1.0 is the first release with
-        // argmax-oss-swift#514: before it, any transcription with promptTokens
-        // came back empty, which the dictionary's example sentence relies on.
-        .package(url: "https://github.com/argmaxinc/argmax-oss-swift.git", from: "1.1.0"),
         // In-app updates (#50). A binary framework: scripts/build-app.sh
         // embeds it in Parrot.app/Contents/Frameworks and signs it.
         .package(url: "https://github.com/sparkle-project/Sparkle.git", from: "2.6.0"),
@@ -27,7 +23,6 @@ let package = Package(
             dependencies: [
                 "TinyASR",
                 "CGunzip",
-                .product(name: "WhisperKit", package: "argmax-oss-swift"),
                 .product(name: "Sparkle", package: "Sparkle"),
             ]
         ),
@@ -39,8 +34,8 @@ let package = Package(
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ]
         ),
-        // Developer benchmarks (#49, #52), not shipped in Parrot.app:
-        // swift run -c release parrot-bench transcription|capture ...
+        // Developer benchmark (#52), not shipped in Parrot.app:
+        // swift run -c release parrot-bench ...
         .executableTarget(
             name: "parrot-bench",
             dependencies: [

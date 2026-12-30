@@ -30,31 +30,33 @@ final class SettingsFieldTests: XCTestCase {
     }
 
     func testHotkeyDecodesByName() throws {
-        XCTAssertEqual(try decode(#"{"hotkey": {"key": "right-option"}}"#).hotkey.key, .rightOption)
+        XCTAssertEqual(try decode(#"{"hotkey": {"key": "right-option"}}"#).hotkey.key, .modifier(.rightOption))
     }
 
     func testUnknownHotkeyFallsBackToFn() throws {
-        XCTAssertEqual(try decode(#"{"hotkey": {"key": "caps-lock"}}"#).hotkey.key, .fn)
+        XCTAssertEqual(try decode(#"{"hotkey": {"key": "caps-lock"}}"#).hotkey.key, .modifier(.fn))
     }
 
-    func testModelAndLanguageDefaultToNil() throws {
-        let settings = try decode("{}")
-        XCTAssertNil(settings.model.id)
-        XCTAssertNil(settings.language.code)
+    func testHotkeyCombinationsDecodeAndSaveByName() throws {
+        let settings = try decode(#"{"hotkey": {"key": "control+option+space"}}"#)
+        XCTAssertEqual(settings.hotkey.key, .shortcut(KeyShortcut(keycode: 49, modifiers: [.control, .option])))
+        XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(settings)), settings)
     }
 
-    func testSpokenLanguagesDecodeAndDefaultToTheMac() throws {
-        XCTAssertNil(try decode("{}").language.spoken)
-        XCTAssertEqual(try decode("{}").language.spokenOrPreferred, SpokenLanguage.preferredCodes())
-        let settings = try decode(#"{"language": {"spoken": ["en", "es"]}}"#)
-        XCTAssertEqual(settings.language.spoken, ["en", "es"])
-        XCTAssertEqual(settings.language.spokenOrPreferred, ["en", "es"])
+    /// A file saved while there were other models and a list of languages.
+    func testSettingsOfOlderVersionsLoad() throws {
+        let old = #"{"model": {"id": "whisper-small"}, "language": {"spoken": ["en", "he"]}, "hotkey": {"key": "right-option"}}"#
+        XCTAssertNil(try decode(old).language.code)
+        XCTAssertEqual(try decode(old).hotkey.key, .modifier(.rightOption))
+        XCTAssertEqual(try decode(#"{"language": {"spoken": ["he", "fr"]}}"#).language.code, "he")
+        XCTAssertNil(try decode(#"{"language": {"spoken": ["fr"]}}"#).language.code)
+        XCTAssertEqual(try decode(#"{"language": {"code": "en", "spoken": ["he"]}}"#).language.code, "en")
     }
 
-    func testModelAndLanguageDecode() throws {
-        let settings = try decode(#"{"model": {"id": "whisper-large-v3-turbo"}, "language": {"code": "pt"}}"#)
-        XCTAssertEqual(settings.model.id, "whisper-large-v3-turbo")
-        XCTAssertEqual(settings.language.code, "pt")
+    func testCleanupDecodesAndDefaultsToFull() throws {
+        XCTAssertEqual(try decode("{}").cleanup.mode, .full)
+        XCTAssertEqual(try decode(#"{"cleanup": {"mode": "off"}}"#).cleanup.mode, .off)
+        XCTAssertEqual(try decode(#"{"cleanup": {"mode": "bogus"}}"#).cleanup.mode, .full)
     }
 
     func testDictionaryExamplesDecodeAndDefaultToEmpty() throws {
@@ -95,17 +97,17 @@ final class SettingsStoreTests: XCTestCase {
 
     func testLoadsExistingFile() throws {
         try put(#"{"hotkey": {"key": "left-command"}}"#)
-        XCTAssertEqual(store().current.hotkey.key, .leftCommand)
+        XCTAssertEqual(store().current.hotkey.key, .modifier(.leftCommand))
     }
 
     func testWriteRoundTripsAndNotifies() throws {
         let s = store()
         var seen: [(Settings, Settings)] = []
         s.observe { seen.append(($0, $1)) }
-        s.update { $0.hotkey.key = .rightShift }
+        s.update { $0.hotkey.key = .modifier(.rightShift) }
         XCTAssertEqual(seen.count, 1)
-        XCTAssertEqual(seen.first?.1.hotkey.key, .rightShift)
-        XCTAssertEqual(store().current.hotkey.key, .rightShift)
+        XCTAssertEqual(seen.first?.1.hotkey.key, .modifier(.rightShift))
+        XCTAssertEqual(store().current.hotkey.key, .modifier(.rightShift))
         let mode = try FileManager.default.attributesOfItem(atPath: s.file.path)[.posixPermissions] as? Int
         XCTAssertEqual(mode, 0o600)
     }
@@ -124,11 +126,11 @@ final class SettingsStoreTests: XCTestCase {
         try put(#"{"hotkey": "#)
         s.reload()
         s.reload()
-        XCTAssertEqual(s.current.hotkey.key, .rightOption)
+        XCTAssertEqual(s.current.hotkey.key, .modifier(.rightOption))
         XCTAssertEqual(logged.count, 1)
         try put(#"{"hotkey": {"key": "left-option"}}"#)
         s.reload()
-        XCTAssertEqual(s.current.hotkey.key, .leftOption)
+        XCTAssertEqual(s.current.hotkey.key, .modifier(.leftOption))
     }
 
     func testHandEditNotifiesObservers() throws {
@@ -146,15 +148,9 @@ final class SettingsStoreTests: XCTestCase {
         let link = dir.appendingPathComponent("settings.json")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
         let s = store(link)
-        s.update { $0.hotkey.key = .rightCommand }
+        s.update { $0.hotkey.key = .modifier(.rightCommand) }
         XCTAssertEqual(Paths.fileType(link.path), .typeSymbolicLink)
         let saved = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: target))
-        XCTAssertEqual(saved.hotkey.key, .rightCommand)
-    }
-
-    func testUnknownSavedModelFallsBack() {
-        XCTAssertNil(Daemon.knownModel("no-such-model"))
-        XCTAssertEqual(Daemon.knownModel("whisper-base.en"), "whisper-base.en")
-        XCTAssertNil(Daemon.knownModel(nil))
+        XCTAssertEqual(saved.hotkey.key, .modifier(.rightCommand))
     }
 }

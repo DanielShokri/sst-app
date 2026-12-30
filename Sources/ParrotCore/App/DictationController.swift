@@ -28,8 +28,7 @@ final class DictationController {
     private(set) var state: State = .idle
 
     private let capture: AudioCapture
-    /// Replaced by `replaceTranscriber` when the model changes (#43).
-    private var transcriber: Transcriber
+    private let transcriber: Transcriber
     private let processors: [TranscriptProcessor]
     private let observers: [DictationObserver]
     private let dumpWav: Bool
@@ -59,12 +58,6 @@ final class DictationController {
         self.dumpWav = dumpWav
         self.delivery = delivery
         self.context = context
-    }
-
-    /// Uses `transcriber` from the next release on. A transcription already
-    /// running finishes with the one it started with.
-    func replaceTranscriber(_ transcriber: Transcriber) {
-        self.transcriber = transcriber
     }
 
     func handle(_ event: HotkeyMonitor.Event) {
@@ -133,7 +126,10 @@ final class DictationController {
                 let elapsed = transcribed - started
                 // Never log the transcript itself: the agent's log is a file on disk.
                 Log.info(String(format: "→ %.2fs · %d chars", elapsed, raw.text.count))
-                let transcript = processors.reduce(raw) { $1.process($0) }
+                var transcript = raw
+                for processor in processors {
+                    transcript = await processor.process(transcript)
+                }
                 let processed = CFAbsoluteTimeGetCurrent()
                 let delivered = Result { try delivery.deliver(transcript.text, focusAtStart: focus) }
                 let done = CFAbsoluteTimeGetCurrent()

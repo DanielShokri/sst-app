@@ -4,8 +4,9 @@ import Carbon.HIToolbox
 import CoreGraphics
 import Foundation
 
-/// Watches a single modifier key (default: fn) and emits dictation edges.
-/// Requires Accessibility permission. If the tap fails to register, callers
+/// Watches the hotkey (default: fn) and emits dictation edges. Modifiers,
+/// alone or together, are watched with an event tap; a key with or without
+/// modifiers is registered with macOS (`ShortcutRegistration`). Requires Accessibility permission. If the tap fails to register, callers
 /// will see an error from `start()`.
 ///
 /// Side-specific keys are matched by the keycode on each `flagsChanged`
@@ -30,17 +31,20 @@ final class HotkeyMonitor {
         /// Stop recording and discard it: a short tap, a chord, or a key switch.
         case cancelled
     }
-    enum HotkeyError: Error { case tapCreateFailed }
+    enum HotkeyError: Error { case tapCreateFailed, shortcutRefused }
 
     /// How often the watchdog checks that the tap is still enabled.
     static let watchdogInterval: TimeInterval = 5
 
-    /// The modifier held to dictate. Change it with `setKey(_:)`.
-    private(set) var key: HotkeyKey
+    /// What is held to dictate. Change it with `setKey(_:)`.
+    private(set) var key: Hotkey
+    /// Set while the user records a new hotkey.
+    private var isPaused = false
     private let debug: Bool
     private var onEvent: ((Event) -> Void)?
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
+    private var shortcut: ShortcutRegistration?
     private var gesture = Gesture()
 
     private var recovery = TapRecovery()
@@ -55,18 +59,30 @@ final class HotkeyMonitor {
         }
     }
 
-    init(key: HotkeyKey = .fn, debug: Bool = false) {
+    init(key: Hotkey = .modifier(.fn), debug: Bool = false) {
         self.key = key
         self.debug = debug
     }
 
-    /// Switch to another key without recreating the tap; the next press of
-    /// `newKey` records. A recording in progress on the old key is cancelled.
-    func setKey(_ newKey: HotkeyKey) {
+    /// Switch to another key; the next press of `newKey` records. A recording
+    /// in progress on the old key is cancelled.
+    func setKey(_ newKey: Hotkey) {
         guard newKey != key else { return }
-        let action = gesture.reset()
+        cancelHold()
         key = newKey
-        if let action { emit(action) }
+        reinstall()
+    }
+
+    /// Ignore the hotkey while `paused`. A recording in progress is cancelled.
+    func setPaused(_ paused: Bool) {
+        guard paused != isPaused else { return }
+        cancelHold()
+        isPaused = paused
+        reinstall()
+    }
+
+    private func cancelHold() {
+        if let action = gesture.reset() { emit(action) }
     }
 
     func start(onEvent: @escaping (Event) -> Void) throws {
@@ -77,13 +93,45 @@ final class HotkeyMonitor {
         if !AXIsProcessTrusted() {
             throw HotkeyError.tapCreateFailed
         }
+        // Paused: `setPaused(false)` installs it.
+        if !isPaused { try install() }
+    }
 
+    /// Watch for `key`, after a change or a pause. Does nothing before `start`.
+    private func reinstall() {
+        guard onEvent != nil else { return }
+        uninstall()
+        guard !isPaused else { return }
+        do {
+            try install()
+            health = .ok
+        } catch HotkeyError.shortcutRefused {
+            Log.warning("macOS refused the shortcut \(key.name); another app may own it")
+            health = .shortcutRefused
+        } catch {
+            Log.error("failed to register hotkey tap: \(error)")
+            health = .tapDisabled
+        }
+    }
+
+    private func install() throws {
+        if case .shortcut(let keys) = key {
+            shortcut = ShortcutRegistration(keys) { [weak self] down in
+                self?.feed(down ? .hotkeyDown(othersHeld: false) : .hotkeyUp)
+            }
+            if shortcut == nil { throw HotkeyError.shortcutRefused }
+        } else {
+            try startTap()
+        }
+    }
+
+    private func startTap() throws {
         // flagsChanged only, in every mode including --debug-hotkey. Do not
         // widen this mask: keyDown/keyUp would route every keystroke,
         // password fields included, through a process that holds
         // Accessibility, and the extra work per keystroke makes macOS more
-        // likely to disable the tap for being slow. The hotkey is a modifier,
-        // so flagsChanged carries everything we need.
+        // likely to disable the tap for being slow. A hotkey watched here is
+        // made of modifiers, so flagsChanged carries everything we need.
         let mask: CGEventMask = 1 << CGEventType.flagsChanged.rawValue
         let userInfo = Unmanaged.passUnretained(self).toOpaque()
 
@@ -117,6 +165,12 @@ final class HotkeyMonitor {
     }
 
     func stop() {
+        uninstall()
+        onEvent = nil
+    }
+
+    private func uninstall() {
+        shortcut = nil
         watchdog?.invalidate()
         watchdog = nil
         pendingRetry?.cancel()
@@ -129,10 +183,12 @@ final class HotkeyMonitor {
         }
         tap = nil
         runLoopSource = nil
-        onEvent = nil
+        recovery = TapRecovery()
     }
 
     fileprivate func handle(event: CGEvent) {
+        // An event queued before the tap stopped.
+        guard tap != nil else { return }
         let flags = event.flags
         // flagsChanged carries the modifier's keycode, never a character.
         let keycode = event.getIntegerValueField(.keyboardEventKeycode)
@@ -164,6 +220,27 @@ final class HotkeyMonitor {
     static let modifierKeycodes: Set<Int64> = [54, 55, 56, 58, 59, 60, 61, 62, 63]
     /// Flags that mean another modifier is down at the press.
     static let chordFlags: CGEventFlags = [.maskShift, .maskControl, .maskAlternate, .maskCommand]
+
+    /// What one `flagsChanged` event means for `hotkey`. A shortcut has no
+    /// meaning here: macOS reports its presses itself.
+    static func input(keycode: Int64, flags: CGEventFlags, key hotkey: Hotkey, held: Bool) -> Gesture.Input? {
+        switch hotkey {
+        case .modifier(let key): return input(keycode: keycode, flags: flags, key: key, held: held)
+        case .modifiers(let all): return input(keycode: keycode, flags: flags, all: all, held: held)
+        case .shortcut: return nil
+        }
+    }
+
+    /// Several modifiers together, on either side of the keyboard: pressed
+    /// when the last of them goes down, released when any goes up. One more
+    /// modifier, before or after, is a chord.
+    private static func input(keycode: Int64, flags: CGEventFlags, all: HotkeyModifiers, held: Bool) -> Gesture.Input? {
+        let down = HotkeyModifiers(flags)
+        guard down.isSuperset(of: all) else { return held ? .hotkeyUp : nil }
+        guard modifierKeycodes.contains(keycode) else { return nil }
+        if held { return down == all ? nil : .otherModifier }
+        return .hotkeyDown(othersHeld: down != all)
+    }
 
     /// What one `flagsChanged` event means for `key`, given whether the key
     /// is already held. Pure, so the matching is tested without a tap.
@@ -241,7 +318,13 @@ final class HotkeyMonitor {
 
     /// While the tap was off, the hotkey may have been released unseen.
     private func resync() {
-        let held = CGEventSource.flagsState(.combinedSessionState).contains(key.flag)
+        let needed: CGEventFlags
+        switch key {
+        case .modifier(let key): needed = key.flag
+        case .modifiers(let all): needed = all.flags
+        case .shortcut: return
+        }
+        let held = CGEventSource.flagsState(.combinedSessionState).contains(needed)
         guard Self.resyncEvent(wasPressed: gesture.isHeld, heldNow: held) != nil else { return }
         feed(.hotkeyUp)
     }

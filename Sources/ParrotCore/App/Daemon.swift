@@ -7,29 +7,26 @@ public struct DaemonOptions {
     public var debugHotkey: Bool
     public var dumpWav: Bool
     public var noOverlay: Bool
-    public var model: String?
     /// How transcripts are inserted. Paste unless `--inject-mode` says otherwise.
     public var injectMode: InjectMode
     /// How the microphone is run (#52). The standard mode unless `--capture` says otherwise.
     public var captureMode: CaptureMode
     /// The push-to-talk key for this run only (#42). Nil uses the saved setting.
-    public var hotkey: HotkeyKey?
+    public var hotkey: Hotkey?
 
     public init(
         skipDoctor: Bool,
         debugHotkey: Bool,
         dumpWav: Bool,
         noOverlay: Bool,
-        model: String?,
         injectMode: InjectMode = .paste,
         captureMode: CaptureMode = .standard,
-        hotkey: HotkeyKey? = nil
+        hotkey: Hotkey? = nil
     ) {
         self.skipDoctor = skipDoctor
         self.debugHotkey = debugHotkey
         self.dumpWav = dumpWav
         self.noOverlay = noOverlay
-        self.model = model
         self.injectMode = injectMode
         self.captureMode = captureMode
         self.hotkey = hotkey
@@ -44,12 +41,7 @@ public enum Daemon {
     public static func run(_ options: DaemonOptions) throws {
         // ArgumentParser calls run() on the main thread.
         let settings = MainActor.assumeIsolated { SettingsStore() }
-        let savedModel = MainActor.assumeIsolated { settings.current.model.id }
-        let chosenModel = try Startup.check(
-            modelID: options.model ?? Self.knownModel(savedModel),
-            hotkey: options.hotkey,
-            skipDoctor: options.skipDoctor
-        )
+        try Startup.check(hotkey: options.hotkey, skipDoctor: options.skipDoctor)
 
         // Startup has already exited on denied access. If the system has never
         // asked, ask now, without waiting, so the prompt is answered while the
@@ -59,34 +51,15 @@ public enum Daemon {
             MicrophoneAccess.requestIfUndetermined()
         }
 
-        let transcriber = chosenModel.makeTranscriber()
-
         try MainActor.assumeIsolated {
-            try runLoop(model: chosenModel, transcriber: transcriber, settings: settings, options: options)
+            try runLoop(settings: settings, options: options)
         }
-    }
-
-    /// `id` if the registry knows it. A saved id that no longer exists (a
-    /// model removed in an update, a typo in a hand edit) falls back to the
-    /// recommended model instead of stopping Parrot; `--model` stays strict.
-    static func knownModel(_ id: String?) -> String? {
-        guard let id else { return nil }
-        guard ModelRegistry.find(id) != nil else {
-            Log.warning("settings.json: unknown model \"\(id)\"; using the recommended model")
-            return nil
-        }
-        return id
     }
 
     /// Wires the hotkey, capture and UI to a `DictationController` and runs
     /// the AppKit loop. Returns only if the app terminates.
     @MainActor
-    private static func runLoop(
-        model: TranscriptionModel,
-        transcriber: any LoadableTranscriber,
-        settings: SettingsStore,
-        options: DaemonOptions
-    ) throws {
+    private static func runLoop(settings: SettingsStore, options: DaemonOptions) throws {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
 
@@ -98,15 +71,14 @@ public enum Daemon {
         }
         // Before the menu, which shows "Check for Updates…" only when running.
         if AppLaunch.isApp { Updater.start() }
-        let menuBar = MenuBarController(modelID: model.id)
+        let menuBar = MenuBarController(modelID: TranscriptionModel.tinyASR.id)
         let settingsWindow = SettingsWindow(store: settings)
         menuBar.onOpenSettings = { settingsWindow.show() }
         menuBar.setHotkey(monitor.key)
         // Parrot.app sets up the hotkey, languages and permissions, and
         // explains each permission before macOS asks (#51).
         OnboardingWindow.startIfNeeded(store: settings, menuBar: menuBar)
-        // A model change loads behind the menu bar and swaps in between dictations (#43).
-        let switcher = ModelSwitcher(model: model, transcriber: transcriber, menuBar: menuBar)
+        let transcriber = TinyASRTranscriber()
 
         // The dictionary (#33): converted once from dictionary.json, created
         // on first run, reloaded when it changes.
@@ -130,13 +102,11 @@ public enum Daemon {
         }
         // Read at each release, so a Language change applies at the next press (#43).
         let dictionaryContext = {
-            var context = DictionaryContext(
+            DictionaryContext(
                 store: dictionary,
-                language: DictionaryContext.language(of: switcher.model, setting: settings.current.language.code),
+                language: SpokenLanguage.usable(settings.current.language.code),
                 examples: settings.current.dictionary.examples
             ).context()
-            context.spokenLanguages = settings.current.language.spoken ?? []
-            return context
         }
 
         // Overlay first, then menu bar: the order the UI updated in before.
@@ -144,16 +114,17 @@ public enum Daemon {
         if let overlay { observers.append(overlay) }
         observers.append(menuBar)
         observers.append(LatencyLog())
+        let cleanup = CleanupProcessor(mode: { settings.current.cleanup.mode })
+        observers.append(CleanupWarmUp(cleanup))
         let controller = DictationController(
             capture: capture,
             transcriber: transcriber,
-            processors: [DictionaryProcessor(store: dictionary)],
+            processors: [cleanup, DictionaryProcessor(store: dictionary)],
             observers: observers,
             dumpWav: options.dumpWav,
             delivery: TextDelivery(mode: options.injectMode),
             context: dictionaryContext
         )
-        switcher.controller = controller
 
         // Each setting applies itself here when it changes, from the window
         // or a hand edit of settings.json (#41). CLI flags only set the
@@ -161,16 +132,12 @@ public enum Daemon {
         settings.observe { old, new in
             if old.hotkey != new.hotkey {
                 if options.hotkey != nil {
-                    Log.info("hotkey: \(new.hotkey.key.rawValue) saved; --hotkey \(monitor.key.rawValue) stays in effect for this run")
+                    Log.info("hotkey: \(new.hotkey.key.name) saved; --hotkey \(monitor.key.name) stays in effect for this run")
                 } else {
-                    // The tap stays; it matches the new key from the next event.
                     monitor.setKey(new.hotkey.key)
                     menuBar.setHotkey(new.hotkey.key)
-                    Log.info("hotkey: \(new.hotkey.key.rawValue); hold \(new.hotkey.key.shortName) to dictate")
+                    Log.info("hotkey: \(new.hotkey.key.name); hold \(new.hotkey.key.shortName) to dictate")
                 }
-            }
-            if old.model != new.model {
-                switcher.select(new.model.id)
             }
             if old.language != new.language {
                 // Read per dictation by dictionaryContext.
@@ -179,6 +146,8 @@ public enum Daemon {
         }
         settings.startWatching()
 
+        // Recording a new hotkey must not dictate with the old one.
+        HotkeyRecorder.onPause = { monitor.setPaused($0) }
         // HotkeyMonitor reports health on the main thread.
         monitor.onHealthChange = { health in
             MainActor.assumeIsolated { menuBar.setHotkeyHealth(health) }
@@ -222,7 +191,7 @@ public enum Daemon {
         sigint.resume()
         signal(SIGINT, SIG_IGN)
 
-        Log.info("model: \(model.id) · inject: \(options.injectMode.rawValue) · ^C to quit")
+        Log.info("model: \(TranscriptionModel.tinyASR.id) · inject: \(options.injectMode.rawValue) · ^C to quit")
         app.run()
     }
 
@@ -247,7 +216,7 @@ public enum Daemon {
             } catch {
                 throw StartupFailure.hotkeyUnavailable(error)
             }
-            menuBar.setHotkeyHealth(.ok)
+            menuBar.setHotkeyHealth(monitor.health)
             Log.info("listening on \(monitor.key.shortName) hold")
         }
 

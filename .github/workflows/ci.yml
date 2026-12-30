@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   mac:
-    runs-on: macos-15
+    # Its SDK has FoundationModels, which full cleanup uses on macOS 26.
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -29,8 +30,8 @@ jobs:
       - name: Build Parrot.app
         run: |
           scripts/build-app.sh "0.0.0-dev.${GITHUB_RUN_NUMBER}"
-          # The packaged app starts, with its libraries, and knows its models.
-          build/Parrot.app/Contents/MacOS/parrot models list | grep "★ tinyasr-he-en"
+          # The packaged app starts, with its libraries, and knows its model.
+          build/Parrot.app/Contents/MacOS/parrot models list | grep "tinyasr-he-en"
           ditto -c -k --keepParent build/Parrot.app Parrot.zip
 
       - uses: actions/upload-artifact@v4

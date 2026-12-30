@@ -2,16 +2,15 @@ import ArgumentParser
 import Foundation
 import ParrotCore
 
-// Developer benchmarks for Parrot. Not part of Parrot.app.
+// Developer benchmark for Parrot. Not part of Parrot.app.
 
-/// `parrot-bench transcription <folder>` times the model;
 /// `parrot-bench capture` times the microphone.
 struct Bench: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "parrot-bench",
-        abstract: "Measure latency: the model over recordings, or microphone capture.",
-        subcommands: [BenchTranscription.self, BenchCapture.self],
-        defaultSubcommand: BenchTranscription.self
+        abstract: "Measure microphone capture latency.",
+        subcommands: [BenchCapture.self],
+        defaultSubcommand: BenchCapture.self
     )
 }
 
@@ -50,81 +49,6 @@ struct BenchCapture: ParsableCommand {
     func run() throws {
         try exiting {
             try CaptureBench.run(CaptureBenchOptions(runs: runs, idle: idle, gap: gap, hold: hold, mode: mode, dumpWav: dumpWav))
-        }
-    }
-}
-
-/// Transcription latency over local recordings (#49).
-struct BenchTranscription: ParsableCommand {
-    static let configuration = CommandConfiguration(
-        commandName: "transcription",
-        abstract: "Time the model over a folder of recordings: median and p90 per stage.",
-        discussion: """
-            Runs the model over every .wav file in the folder and prints each \
-            transcription stage's median and p90 in milliseconds. A .txt file \
-            beside a recording, holding what was said, adds its word error rate. \
-            Prints timings and counts, never transcript text.
-            """
-    )
-
-    @Argument(help: "Folder of .wav recordings.") var folder: String
-
-    @Option(name: .long, help: "Timed runs per file.") var runs: Int = 10
-
-    @Option(name: .long, help: "Model id to use. Defaults to whisper-base.en.") var model: String?
-
-    @Option(name: .long, help: "Prompt text to use instead of the dictionary's example sentence.") var prompt: String?
-
-    @Flag(name: .long, help: "Run without a prompt.") var noPrompt: Bool = false
-
-    @Flag(name: .long, help: "Use WhisperKit's default settings, as Parrot ran before #49, to compare.") var baseline: Bool = false
-
-    @Option(name: .long, help: "Compute units for the audio encoder: ane, gpu, cpu or all.") var encoder: String?
-
-    @Option(name: .long, help: "Compute units for the text decoder: ane, gpu, cpu or all.") var decoder: String?
-
-    @Option(name: .long, help: "Seconds to sit idle before each timed run.") var pause: Double = 0
-
-    @Option(name: .long, help: "Trim leading and trailing silence: on or off. Defaults to the tuning's choice.")
-    var trim: String?
-
-    @Option(name: .long, help: "Seconds of silence before the audio, after the trim. Defaults to the tuning's choice.")
-    var leadPad: Double?
-
-    @Option(name: .long, help: "Seconds of silence after the audio, after the trim. Defaults to the tuning's choice.")
-    var trailPad: Double?
-
-    @Option(name: .long, help: "Language for a multilingual model: a code such as pt, or auto. Defaults to auto.")
-    var language: String?
-
-    @Option(name: .long, help: "Comma-separated languages Automatic chooses among, such as en,es. Defaults to the Mac's languages.")
-    var spoken: String?
-
-    func validate() throws {
-        if let trim, !["on", "off"].contains(trim) { throw ValidationError("--trim: expected on or off") }
-        for (name, value) in [("--lead-pad", leadPad), ("--trail-pad", trailPad)] {
-            if let value, value < 0 || value > 5 { throw ValidationError("\(name): expected 0 to 5 seconds") }
-        }
-    }
-
-    func run() throws {
-        try exiting {
-            try TranscriptionBench.run(BenchOptions(
-                folder: folder,
-                runs: runs,
-                model: model,
-                prompt: prompt,
-                noPrompt: noPrompt,
-                baseline: baseline,
-                encoder: encoder,
-                decoder: decoder,
-                pause: pause,
-                trim: trim.map { $0 == "on" },
-                leadPad: leadPad,
-                trailPad: trailPad,
-                language: language == "auto" ? nil : language,
-                spoken: spoken?.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) } ?? []
-            ))
         }
     }
 }

@@ -6,8 +6,6 @@ final class StartupTests: XCTestCase {
 
     func testUserActionFailuresArePermanent() {
         XCTAssertTrue(StartupFailure.microphoneDenied.isPermanent)
-        XCTAssertTrue(StartupFailure.unknownModel("bogus").isPermanent)
-        XCTAssertTrue(StartupFailure.noModelsRegistered.isPermanent)
     }
 
     func testRetryableFailuresAreNotPermanent() {
@@ -17,29 +15,8 @@ final class StartupTests: XCTestCase {
     }
 
     func testPermanentMessagesNameTheFixAndRestart() {
-        let failures: [StartupFailure] = [
-            .microphoneDenied, .unknownModel("bogus"), .noModelsRegistered,
-        ]
-        for failure in failures {
-            XCTAssertTrue(failure.message.contains("\n  fix: "), failure.message)
-            XCTAssertTrue(
-                failure.message.contains("`open -a Parrot`"),
-                failure.message
-            )
-        }
-    }
-
-    func testUnknownModelMessage() {
-        XCTAssertTrue(StartupFailure.unknownModel("bogus").message.hasPrefix("unknown model: bogus\n"))
-    }
-
-    func testResolveModel() throws {
-        XCTAssertEqual(try Startup.resolveModel(nil).id, ModelRegistry.recommended()?.id)
-        XCTAssertEqual(try Startup.resolveModel("whisper-small.en").id, "whisper-small.en")
-        XCTAssertThrowsError(try Startup.resolveModel("bogus")) { error in
-            guard case StartupFailure.unknownModel("bogus") = error else {
-                return XCTFail("expected unknownModel, got \(error)")
-            }
-        }
+        let message = StartupFailure.microphoneDenied.message
+        XCTAssertTrue(message.contains("\n  fix: "), message)
+        XCTAssertTrue(message.contains("`open -a Parrot`"), message)
     }
 }

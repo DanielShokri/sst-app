@@ -74,13 +74,6 @@ package enum Paths {
     /// Pre-0.0.6 files that held transcripts and audio in world-readable /tmp.
     static let legacyTmpFiles = ["/tmp/parrot.out.log", "/tmp/parrot.err.log", "/tmp/parrot-last.wav"]
 
-    /// Pre-0.0.6 model cache: swift-transformers' default download base,
-    /// shared with other apps. The launchd daemon can't read ~/Documents, so
-    /// only foreground commands may touch it.
-    static var legacyModels: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents/huggingface", isDirectory: true)
-    }
-
     /// Creates `dir` if needed and restricts it to the owner. Refuses a path
     /// that exists but isn't a real directory (e.g. a symlink).
     @discardableResult

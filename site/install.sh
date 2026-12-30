@@ -8,7 +8,7 @@
 # is signed and notarized, so Gatekeeper opens it without an override and
 # nothing strips the quarantine attribute.
 #
-# Apple Silicon only: WhisperKit runs on the Apple Neural Engine via CoreML.
+# Apple Silicon only: the speech model is built for it.
 
 set -euo pipefail
 

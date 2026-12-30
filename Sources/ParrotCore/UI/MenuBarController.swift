@@ -9,7 +9,7 @@ import AppKit
 /// rather than rebuilding the menu.
 @MainActor
 final class MenuBarController {
-    private static func readyStatus(_ key: HotkeyKey) -> String { "idle · hold \(key.shortName) to dictate" }
+    private static func readyStatus(_ key: Hotkey) -> String { "idle · hold \(key.shortName) to dictate" }
 
     private let statusItem: NSStatusItem
     /// Slot: what the dictation loop is doing. Driven as a `DictationObserver`.
@@ -35,7 +35,7 @@ final class MenuBarController {
     /// claim fn works when it does not (#37).
     private var hotkeyHealth: HotkeyHealth = .ok
     /// The key the idle line tells the user to hold (#42).
-    private var hotkey: HotkeyKey = .fn
+    private var hotkey = Hotkey.modifier(.fn)
     private var isIdle = true
     private var idleStatus: String { hotkeyHealth.statusText ?? Self.readyStatus(hotkey) }
 
@@ -45,7 +45,7 @@ final class MenuBarController {
         let menu = NSMenu()
         menu.autoenablesItems = false
 
-        statusLine = NSMenuItem(title: Self.readyStatus(.fn), action: nil, keyEquivalent: "")
+        statusLine = NSMenuItem(title: Self.readyStatus(.modifier(.fn)), action: nil, keyEquivalent: "")
         statusLine.isEnabled = false
         menu.addItem(statusLine)
 
@@ -98,13 +98,9 @@ final class MenuBarController {
         if isIdle { setStatus(idleStatus) }
     }
 
-    func setHotkey(_ key: HotkeyKey) {
+    func setHotkey(_ key: Hotkey) {
         hotkey = key
         if isIdle { setStatus(idleStatus) }
-    }
-
-    func setModel(_ modelID: String) {
-        modelLine.title = "model: \(modelID)"
     }
 
     private func configureButton() {

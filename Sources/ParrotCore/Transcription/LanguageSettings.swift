@@ -4,24 +4,24 @@
 /// field a default and decode it in `init(from:)` with
 /// `decodeIfPresent(…) ?? default`, so older files and `{}` still load.
 struct LanguageSettings: Codable, Equatable {
-    /// An ISO 639-1 code such as "pt", or nil for Automatic. Ignored by
-    /// English-only models.
+    /// An ISO 639-1 code, "he" or "en", or nil for Automatic: each dictation's
+    /// language is detected.
     var code: String?
-    /// The languages the user speaks, as ISO 639-1 codes, most used first.
-    /// Automatic trusts these at any probability. Nil until the user edits
-    /// the list: the Mac's preferred languages stand in for it.
-    var spoken: [String]?
 
     init() {}
+
+    private enum OldKeys: String, CodingKey { case spoken }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         code = try c.decodeIfPresent(String.self, forKey: .code)
-        spoken = try c.decodeIfPresent([String].self, forKey: .spoken)
-    }
-
-    /// `spoken`, or the Mac's preferred languages while it is unset.
-    var spokenOrPreferred: [String] {
-        spoken ?? SpokenLanguage.preferredCodes()
+        // Older versions kept a list of languages for Automatic to choose
+        // among. A list with only one the model hears means that language.
+        if code == nil {
+            let old = try decoder.container(keyedBy: OldKeys.self)
+            let spoken = (try? old.decodeIfPresent([String].self, forKey: .spoken)) ?? nil
+            let known = Set((spoken ?? []).compactMap(SpokenLanguage.usable))
+            if known.count == 1 { code = known.first }
+        }
     }
 }

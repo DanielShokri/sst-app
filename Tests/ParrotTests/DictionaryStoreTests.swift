@@ -157,7 +157,7 @@ final class DictionaryParseTests: XCTestCase {
             # Separate the columns with two spaces or a tab.
 
             Word          Replaces
-            WhisperKit    whisper kit
+            GitHub    git hub
 
             """)
     }
@@ -281,8 +281,8 @@ final class DictionaryStoreTests: XCTestCase {
         XCTAssertFalse(store.createIfMissing(), "never overwrites")
 
         let loaded = store.current().dictionary
-        XCTAssertEqual(loaded.terms, ["WhisperKit"])
-        XCTAssertEqual(loaded.replacements, [.init(from: ["whisper kit"], to: "WhisperKit")])
+        XCTAssertEqual(loaded.terms, ["GitHub"])
+        XCTAssertEqual(loaded.replacements, [.init(from: ["git hub"], to: "GitHub")])
         XCTAssertEqual(logs, [])
     }
 

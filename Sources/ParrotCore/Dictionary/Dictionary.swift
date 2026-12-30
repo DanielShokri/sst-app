@@ -8,8 +8,7 @@ import Foundation
 /// - `replacements`: what the model writes instead of a word, mapped to the
 ///   word ("post hog" becomes "PostHog").
 /// - `examples`: one natural sentence per language, keyed by language code,
-///   that the engine may condition on. Whisper reads it as speech that came
-///   just before the dictation, so it biases spelling without being a list.
+///   for an engine that conditions on text. tinyasr doesn't, and ignores them.
 ///
 /// Terms and replacements come from `Paths.dictionaryFile`, a plain-text
 /// table (see `parse(_:)`); every word in it is a term, and its Replaces
@@ -218,12 +217,11 @@ enum DictionaryParseError: Error, Equatable, CustomStringConvertible {
 
 extension UserDictionary {
     /// Written on first run so the file shows its shape. It only touches
-    /// Parrot's own dependency name, so it changes nothing a new user is
-    /// likely to say. It has no example sentence: those live in settings and
+    /// one product's name, so it changes nothing a new user would miss. It has no example sentence: those live in settings and
     /// add decoding time to every dictation, so they should be the user's own.
     static let template = UserDictionary(
-        terms: ["WhisperKit"],
-        replacements: [Replacement(from: ["whisper kit"], to: "WhisperKit")]
+        terms: ["GitHub"],
+        replacements: [Replacement(from: ["git hub"], to: "GitHub")]
     ).text().text
 }
 

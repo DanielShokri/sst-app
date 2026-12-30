@@ -6,20 +6,20 @@ import CoreGraphics
 /// field a default and decode it in `init(from:)` with
 /// `decodeIfPresent(…) ?? default`, so older files and `{}` still load.
 struct HotkeySettings: Codable, Equatable {
-    /// The modifier held to dictate. An unknown name decodes to the default.
-    var key: HotkeyKey = .fn
+    /// What to hold to dictate. An unknown name decodes to the default.
+    var key = Hotkey.modifier(.fn)
 
     init() {}
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let name = try c.decodeIfPresent(String.self, forKey: .key)
-        key = name.flatMap(HotkeyKey.init(rawValue:)) ?? .fn
+        key = name.flatMap(Hotkey.init(name:)) ?? .modifier(.fn)
     }
 }
 
-/// The modifiers Parrot can use as its push-to-talk key (ADR-003). The raw
-/// value is the name in `settings.json` and for `--hotkey`.
+/// The single modifiers Parrot can use as its push-to-talk key (ADR-003). The
+/// raw value is the name in `settings.json` and for `--hotkey`.
 public enum HotkeyKey: String, Codable, CaseIterable, Sendable {
     case fn
     case leftOption = "left-option"
@@ -77,14 +77,17 @@ public enum HotkeyKey: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    /// The device-independent flag this key sets. Left and right share it.
-    var flag: CGEventFlags {
+    /// Which modifier this key is. Left and right share it.
+    var modifier: HotkeyModifiers {
         switch self {
-        case .fn: return .maskSecondaryFn
-        case .leftOption, .rightOption: return .maskAlternate
-        case .leftCommand, .rightCommand: return .maskCommand
-        case .leftControl, .rightControl: return .maskControl
-        case .leftShift, .rightShift: return .maskShift
+        case .fn: return .fn
+        case .leftOption, .rightOption: return .option
+        case .leftCommand, .rightCommand: return .command
+        case .leftControl, .rightControl: return .control
+        case .leftShift, .rightShift: return .shift
         }
     }
+
+    /// The device-independent flag this key sets. Left and right share it.
+    var flag: CGEventFlags { modifier.flags }
 }

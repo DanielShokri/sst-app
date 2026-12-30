@@ -9,6 +9,8 @@ enum HotkeyHealth: Equatable {
     case secureInputActive
     /// Re-enabling keeps failing for another reason.
     case tapDisabled
+    /// macOS refused to register the saved shortcut.
+    case shortcutRefused
     /// This process has no Accessibility grant yet; the tap cannot exist.
     case accessibilityMissing
     /// The model is loading (or downloading on first run); the tap starts after.
@@ -22,6 +24,7 @@ enum HotkeyHealth: Equatable {
         case .ok: return nil
         case .secureInputActive: return "hotkey unavailable, secure input active"
         case .tapDisabled: return "hotkey tap disabled"
+        case .shortcutRefused: return "shortcut unavailable, choose another in Settings"
         case .accessibilityMissing: return "grant Accessibility to start"
         case .modelLoading: return "loading model…"
         case .modelFailed: return "couldn't load the model, retrying"

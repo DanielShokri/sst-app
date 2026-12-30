@@ -25,7 +25,7 @@ enum TextBeforeCursor: Equatable {
 }
 
 /// Spaces around a transcript, so consecutive dictations don't run
-/// together ("works well.The only thing"). Whisper never starts or ends a
+/// together ("works well.The only thing"). The model never starts or ends a
 /// transcript with one. Pure, so it is tested.
 enum Spacing {
     /// Characters after which a word follows with no space: brackets and

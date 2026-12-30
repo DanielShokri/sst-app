@@ -70,7 +70,7 @@ final class GestureTests: XCTestCase {
 
 final class HotkeyMatchTests: XCTestCase {
     private func input(_ keycode: Int64, _ flags: CGEventFlags, _ key: HotkeyKey, held: Bool) -> Gesture.Input? {
-        HotkeyMonitor.input(keycode: keycode, flags: flags, key: key, held: held)
+        HotkeyMonitor.input(keycode: keycode, flags: flags, key: .modifier(key), held: held)
     }
 
     /// Device-dependent low bits, which vary by keyboard and must not matter.
@@ -136,5 +136,18 @@ final class HotkeyMatchTests: XCTestCase {
     func testOtherKeysDoNothingWhenIdle() {
         XCTAssertNil(input(55, .maskCommand, .rightCommand, held: false))
         XCTAssertNil(input(54, [], .rightCommand, held: false))
+    }
+
+    func testModifiersTogether() {
+        func input(_ keycode: Int64, _ flags: CGEventFlags, held: Bool) -> Gesture.Input? {
+            HotkeyMonitor.input(keycode: keycode, flags: flags, key: .modifiers([.control, .option]), held: held)
+        }
+        XCTAssertNil(input(59, .maskControl, held: false))
+        XCTAssertEqual(input(58, [.maskControl, .maskAlternate], held: false), .hotkeyDown(othersHeld: false))
+        XCTAssertEqual(input(61, [.maskControl, .maskAlternate], held: false), .hotkeyDown(othersHeld: false), "either side")
+        XCTAssertEqual(input(55, [.maskControl, .maskAlternate, .maskCommand], held: true), .otherModifier)
+        XCTAssertEqual(input(58, [.maskControl, .maskAlternate, .maskCommand], held: false), .hotkeyDown(othersHeld: true))
+        XCTAssertEqual(input(59, .maskAlternate, held: true), .hotkeyUp)
+        XCTAssertNil(input(59, .maskAlternate, held: false))
     }
 }

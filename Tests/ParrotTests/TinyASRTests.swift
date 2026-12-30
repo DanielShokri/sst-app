@@ -5,7 +5,7 @@ import TinyASR
 
 final class TinyASRTests: XCTestCase {
     private var dir: URL!
-    private var model: TranscriptionModel { ModelRegistry.find("tinyasr-he-en")! }
+    private let model = TranscriptionModel.tinyASR
 
     override func setUpWithError() throws {
         dir = FileManager.default.temporaryDirectory.appendingPathComponent("parrot-tests-\(UUID().uuidString)")
@@ -16,41 +16,12 @@ final class TinyASRTests: XCTestCase {
         try? FileManager.default.removeItem(at: dir)
     }
 
-    // MARK: - Registry
-
-    func testItIsTheRecommendedModel() {
-        XCTAssertEqual(ModelRegistry.recommended()?.id, "tinyasr-he-en")
-        XCTAssertEqual(ModelRegistry.shared.filter(\.recommended).count, 1)
-        XCTAssertTrue(model.makeTranscriber() is TinyASRTranscriber)
-        XCTAssertTrue(ModelRegistry.find("whisper-small")!.makeTranscriber() is WhisperKitTranscriber)
-    }
+    // MARK: - Model
 
     func testEveryLanguageHasOnePackAndTheSizeIsTheDownload() {
         XCTAssertEqual(TinyASRFile.packs.flatMap(\.languages).sorted(), model.languages.sorted())
         let megabytes = Double(TinyASRFile.all.reduce(0) { $0 + $1.size }) / 1_000_000
         XCTAssertEqual(Double(model.sizeMB), megabytes, accuracy: 0.5)
-    }
-
-    // MARK: - Language
-
-    private func plan(_ setting: String?, _ spoken: [String]) -> TinyASRTranscriber.Plan {
-        TinyASRTranscriber.plan(for: TranscriptionContext(language: setting, spokenLanguages: spoken), model: model)
-    }
-
-    func testAnUnsetLanguagesListLetsBothCompete() {
-        // Even on a Mac set to English only.
-        XCTAssertEqual(plan(nil, []), .detect(["he", "en"]))
-    }
-
-    func testTheUsersListNarrowsDetection() {
-        XCTAssertEqual(plan(nil, ["en", "he", "fr"]), .detect(["en", "he"]))
-        XCTAssertEqual(plan(nil, ["he"]), .fixed("he"))
-        XCTAssertEqual(plan(nil, ["fr"]), .detect(["he", "en"]))
-    }
-
-    func testTheLanguageSettingWins() {
-        XCTAssertEqual(plan("he", ["en"]), .fixed("he"))
-        XCTAssertEqual(plan("fr", []), .detect(["he", "en"]))
     }
 
     // MARK: - Words
@@ -148,7 +119,7 @@ final class TinyASRTests: XCTestCase {
     /// is set, as in CI.
     func testTranscribesHebrewAndEnglish() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["PARROT_TEST_MODELS"] != nil, "set PARROT_TEST_MODELS=1 to download the models")
-        let transcriber = TinyASRTranscriber(model: model)
+        let transcriber = TinyASRTranscriber()
         try await transcriber.warmUp()
         XCTAssertTrue(TinyASRTranscriber.isCached())
 
@@ -162,7 +133,6 @@ final class TinyASRTests: XCTestCase {
 
         let silence = try await transcriber.transcribe([Float](repeating: 0, count: 16_000), context: TranscriptionContext())
         XCTAssertEqual(silence.text, "")
-        await transcriber.unload()
     }
 
     /// A fixture's samples: 16 kHz mono, 16-bit, after a 44-byte header.
