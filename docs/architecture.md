@@ -31,7 +31,7 @@ Parrot is a macOS menu-bar dictation app. Hold a key, speak, release, and the tr
 2. **On-device.** No network calls for transcription. Audio never leaves the machine.
 3. **Minimal surface.** A menu-bar item, a small recording pill, and one settings window. No dock icon, no main window.
 4. **Your words.** A custom dictionary fixes the names and terms the model gets wrong.
-5. **Trustworthy by construction.** Transcript text is never written to logs or disk. The app is signed and notarized, so permissions survive updates.
+5. **Trustworthy by construction.** Transcript text is never written to logs or disk. The app is signed with one certificate, so permissions survive updates.
 6. **One small model.** tinyasr, behind a protocol another engine could implement.
 
 ### 1.2 — Non-goals
@@ -216,7 +216,7 @@ Everything after the checks happens behind the menu-bar icon, so the app is neve
 
 1. Never write transcript text to logs, disk, or stats. The dictionary is the only user-authored text Parrot stores.
 2. Every on-disk location comes from `Paths`.
-3. Every persistent preference lives in `Settings` and changes through `SettingsStore`. No `UserDefaults`, no plist flags. The one exception is state Sparkle owns (last check time, the user's auto-install choice), which Sparkle keeps in the `com.humanitas.parrot` defaults domain.
+3. Every persistent preference lives in `Settings` and changes through `SettingsStore`. No `UserDefaults`, no plist flags. The one exception is state Sparkle owns (last check time, the user's auto-install choice), which Sparkle keeps in the `io.github.danielshokri.sst-app` defaults domain.
 4. New behaviour after transcription is a `TranscriptProcessor` or a `DictationObserver`, not an edit to `DictationController`.
 5. Pure logic (gesture recognition, replacement pass, settings decoding, stats aggregation) has unit tests in `ParrotTests`.
 6. The event tap listens to `flagsChanged` only.
@@ -224,7 +224,7 @@ Everything after the checks happens behind the menu-bar icon, so the app is neve
 
 ## 9. Permissions
 
-Parrot needs Microphone and Accessibility. macOS keys both grants to the app's code identity. With a Developer ID signature and a stable bundle identifier, grants survive updates. With an ad-hoc signature, each new build is a new identity, and the grant silently stops applying. That is why the signed bundle matters, and why `scripts/dev-install.sh` signs local builds with the Developer ID certificate.
+Parrot needs Microphone and Accessibility. macOS keys both grants to the app's code identity. With one signing certificate and a stable bundle identifier, grants survive updates (ADR-005). With an ad-hoc signature, each new build is a new identity, and the grant silently stops applying. That is why the signed bundle matters, and why `scripts/dev-install.sh` signs local builds with the Developer ID certificate.
 
 A grant belongs to the process that asked: `parrot setup` grants the terminal, which covers foreground runs, but the launch-at-login daemon needs its own. So the daemon asks for itself. Without Accessibility it keeps running with "grant Accessibility to start" in the menu bar and starts the hotkey as soon as the grant appears; it never exits over it, because an exit would either leave the user with nothing running or, under a relaunching supervisor, re-fire the prompt.
 

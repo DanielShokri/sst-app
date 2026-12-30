@@ -126,6 +126,8 @@ public enum Daemon {
             context: dictionaryContext
         )
 
+        Updater.isBusy = { controller.state != .idle }
+
         // Each setting applies itself here when it changes, from the window
         // or a hand edit of settings.json (#41). CLI flags only set the
         // starting values of a foreground run.

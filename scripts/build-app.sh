@@ -53,6 +53,12 @@ ditto "$(dirname "$BIN")/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.fr
 cp packaging/Info.plist "$APP/Contents/Info.plist"
 plutil -replace CFBundleShortVersionString -string "$VERSION" "$APP/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$VERSION" "$APP/Contents/Info.plist"
+# For scripts/test-update.sh: updates from this machine, under a test key.
+if [ -n "${PARROT_FEED_URL:-}" ]; then
+    plutil -replace SUFeedURL -string "$PARROT_FEED_URL" "$APP/Contents/Info.plist"
+    plutil -replace SUPublicEDKey -string "$PARROT_UPDATE_KEY" "$APP/Contents/Info.plist"
+    plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$APP/Contents/Info.plist"
+fi
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 cp Vendor/tinyasr-LICENSE "$APP/Contents/Resources/tinyasr-LICENSE"
 
@@ -117,5 +123,5 @@ codesign --force $RUNTIME $TIMESTAMP \
     --sign "$SIGN_AS" "$APP"
 
 codesign --verify --deep --strict --verbose=2 "$APP"
-echo "  designated requirement: $(codesign -d -r- "$APP" 2>&1 | sed -n 's/^designated => //p')"
+echo "  designated requirement: $(codesign -d -r- "$APP" 2>&1 | sed -n 's/^[# ]*designated => //p')"
 echo "$APP"

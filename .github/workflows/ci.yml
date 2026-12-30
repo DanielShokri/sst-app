@@ -27,21 +27,8 @@ jobs:
           PARROT_TEST_MODELS: "1"
         run: swift test
 
-      # Two versions signed with one self-signed certificate must be the same
-      # app to macOS, or an update would lose its permissions.
-      - name: Check that updates keep their identity
-        run: |
-          set -euo pipefail
-          scripts/make-certificate.sh "$RUNNER_TEMP/test.p12" test
-          export PARROT_SIGN_IDENTITY="$(scripts/import-certificate.sh "$RUNNER_TEMP/test.p12" test)"
-          for version in 1.0.0 1.0.1; do
-            PARROT_BUILD_DIR="$RUNNER_TEMP/$version" scripts/build-app.sh "$version"
-          done
-          OLD="$RUNNER_TEMP/1.0.0/Parrot.app" NEW="$RUNNER_TEMP/1.0.1/Parrot.app"
-          "$NEW/Contents/MacOS/parrot" --version
-          REQUIREMENT="$(codesign -d -r- "$OLD" 2>&1 | sed -n 's/^designated => //p')"
-          echo "$REQUIREMENT" | grep "certificate"
-          codesign --verify --verbose -R="$REQUIREMENT" "$NEW"
+      - name: Update the app for real
+        run: scripts/test-update.sh
 
       - name: Build Parrot.app
         run: |

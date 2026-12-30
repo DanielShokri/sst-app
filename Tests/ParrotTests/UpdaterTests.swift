@@ -4,7 +4,7 @@ import XCTest
 final class UpdaterTests: XCTestCase {
     // A syntactically valid Ed25519 public key (32 zero bytes); never used to verify anything.
     private let key = Data(count: 32).base64EncodedString()
-    private let feed = "https://github.com/humanitas-labs/parrot/releases/latest/download/appcast.xml"
+    private let feed = "https://github.com/DanielShokri/sst-app/releases/latest/download/appcast.xml"
 
     private func info(version: String, key: String? = nil, feed: String? = nil) -> [String: Any] {
         var info: [String: Any] = ["CFBundleVersion": version]
@@ -35,14 +35,14 @@ final class UpdaterTests: XCTestCase {
         XCTAssertNotNil(Updater.configurationProblem(info: info(version: "0.1.0", feed: "not a url")))
     }
 
-    func testThePackagedInfoPlistLeavesUpdatesOff() throws {
+    func testThePackagedInfoPlistUpdatesFromThisRepository() throws {
         // packaging/Info.plist, found from this file: Tests/ParrotTests/ → repo root.
-        // This copy has no release feed; upstream's would replace it with upstream's app.
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let data = try Data(contentsOf: root.appendingPathComponent("packaging/Info.plist"))
         var plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        XCTAssertEqual(plist["CFBundleIdentifier"] as? String, AppBundle.identifier)
+        XCTAssertEqual(plist["SUFeedURL"] as? String, feed)
         plist["CFBundleVersion"] = "1.0.0"
-        XCTAssertNil(plist["SUFeedURL"])
-        XCTAssertEqual(Updater.configurationProblem(info: plist), "no SUFeedURL")
+        XCTAssertNil(Updater.configurationProblem(info: plist))
     }
 }

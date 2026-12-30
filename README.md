@@ -9,19 +9,15 @@
 
 Tap `fn`, speak, tap again. Your words appear at the cursor. On-device dictation for macOS, in Hebrew and English.
 
-This is a private copy of [humanitas-labs/parrot](https://github.com/humanitas-labs/parrot) (MIT) that runs [tinyasr](https://github.com/dkaraush/tinyasr), Telegram's small speech model. The downloads and in-app updates described below are upstream's; build this copy from source (section 6).
+This is a copy of [humanitas-labs/parrot](https://github.com/humanitas-labs/parrot) (MIT) that runs [tinyasr](https://github.com/dkaraush/tinyasr), Telegram's small speech model.
 
 ## 1. Install
 
-Download [Parrot.dmg](https://github.com/humanitas-labs/parrot/releases/latest/download/Parrot.dmg), drag Parrot to Applications, and open it. Turn on Parrot when macOS asks for Accessibility and the microphone. The first start downloads the speech model (about 150 MB).
+Download [Parrot.zip](https://github.com/DanielShokri/sst-app/releases/latest/download/Parrot.zip), open it, and move Parrot to Applications. The app is not notarized by Apple, so macOS blocks the first launch: choose **Open Anyway** in System Settings → Privacy & Security. Then allow the microphone and Accessibility. The first start downloads the speech model (77 MB).
 
-Or from a terminal, which also installs the `parrot` command:
+Parrot updates itself. It checks every four hours, and installs a new version once your Mac has been idle for a minute; permissions stay. **Check for Updates…** in its menu checks now.
 
-```sh
-curl -fsSL https://perroquet.xyz/install.sh | sh
-```
-
-Requires macOS 14+ on Apple Silicon. Parrot is signed and notarized, so permissions survive updates, and it updates itself: it checks once a day, and **Check for Updates…** in its menu checks now. Upgrading from the command-line version: open the new app once and it replaces the old install.
+Requires macOS 14+ on Apple Silicon.
 
 ## 2. Usage
 

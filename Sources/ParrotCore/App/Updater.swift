@@ -6,15 +6,21 @@ import Sparkle
 ///
 /// Sparkle reads its configuration from Info.plist: `SUFeedURL` (the
 /// appcast published with each release), `SUPublicEDKey` (updates must be
-/// signed with the matching private key), and a daily automatic check. An
-/// update replaces Parrot.app in place and relaunches it; the Developer ID
-/// identity does not change, so the Microphone and Accessibility grants
-/// carry over (ADR-005). The `parrot` CLI is a symlink into the bundle, so
+/// signed with the matching private key), and an automatic check every few
+/// hours. An update downloads by itself, waits until the Mac has been left
+/// alone for a moment, then replaces Parrot.app in place and reopens it. The
+/// signing certificate does not change, so the Microphone and Accessibility
+/// grants carry over (ADR-005). The `parrot` CLI is a symlink into the bundle, so
 /// it updates with the app.
 @MainActor
 public enum Updater {
     private static var controller: SPUStandardUpdaterController?
     private static let reminders = UpdateReminders()
+    private static let installer = QuietInstaller()
+
+    /// Whether replacing the app now would interrupt a dictation. Set by the
+    /// daemon.
+    static var isBusy: () -> Bool = { false }
 
     /// True once Sparkle started. The menu shows "Check for Updates…" only then.
     static var isRunning: Bool { controller != nil }
@@ -32,7 +38,7 @@ public enum Updater {
         // failed start in a modal alert; a log line is enough here.
         let controller = SPUStandardUpdaterController(
             startingUpdater: false,
-            updaterDelegate: nil,
+            updaterDelegate: installer,
             userDriverDelegate: reminders
         )
         do {
@@ -93,5 +99,39 @@ private final class UpdateReminders: NSObject, @preconcurrency SPUStandardUserDr
     ) {
         guard handleShowingUpdate else { return }
         NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
+/// Installs a downloaded update while nobody is using the Mac. Sparkle alone
+/// would wait for Parrot to quit, which a menu-bar app hardly ever does.
+@MainActor
+private final class QuietInstaller: NSObject, @preconcurrency SPUUpdaterDelegate {
+    /// Seconds without a key press or mouse move.
+    private static let quiet: TimeInterval = 60
+
+    private var timer: Timer?
+
+    func updater(
+        _ updater: SPUUpdater,
+        willInstallUpdateOnQuit item: SUAppcastItem,
+        immediateInstallationBlock install: @escaping () -> Void
+    ) -> Bool {
+        Log.info("update \(item.displayVersionString) downloaded; installing when the Mac is idle")
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { timer in
+            MainActor.assumeIsolated {
+                guard !Updater.isBusy(), Self.idleTime >= Self.quiet else { return }
+                timer.invalidate()
+                Log.info("installing the update")
+                install()
+            }
+        }
+        return true
+    }
+
+    private static var idleTime: TimeInterval {
+        // kCGAnyInputEventType
+        guard let any = CGEventType(rawValue: ~0) else { return 0 }
+        return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: any)
     }
 }

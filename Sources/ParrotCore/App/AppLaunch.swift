@@ -10,7 +10,7 @@ import Foundation
 public enum AppBundle {
     /// Parrot's bundle identifier. TCC grants and the login item key to it,
     /// so it never changes (ADR-005).
-    static let identifier = "com.humanitas.parrot"
+    static let identifier = "io.github.danielshokri.sst-app"
 
     /// The bundle's URL when the main bundle is Parrot.app, else nil (a bare
     /// `swift build` binary).
