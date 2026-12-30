@@ -70,7 +70,7 @@ final class GestureTests: XCTestCase {
 
 final class HotkeyMatchTests: XCTestCase {
     private func input(_ keycode: Int64, _ flags: CGEventFlags, _ key: HotkeyKey, held: Bool) -> Gesture.Input? {
-        HotkeyMonitor.input(keycode: keycode, flags: flags, key: key, held: held)
+        HotkeyMonitor.input(keycode: keycode, flags: flags, key: .modifier(key), held: held)
     }
 
     /// Device-dependent low bits, which vary by keyboard and must not matter.
@@ -136,5 +136,53 @@ final class HotkeyMatchTests: XCTestCase {
     func testOtherKeysDoNothingWhenIdle() {
         XCTAssertNil(input(55, .maskCommand, .rightCommand, held: false))
         XCTAssertNil(input(54, [], .rightCommand, held: false))
+    }
+
+    func testModifiersTogether() {
+        func input(_ keycode: Int64, _ flags: CGEventFlags, held: Bool) -> Gesture.Input? {
+            HotkeyMonitor.input(keycode: keycode, flags: flags, key: .modifiers([.control, .option]), held: held)
+        }
+        XCTAssertNil(input(59, .maskControl, held: false))
+        XCTAssertEqual(input(58, [.maskControl, .maskAlternate], held: false), .hotkeyDown(othersHeld: false))
+        XCTAssertEqual(input(61, [.maskControl, .maskAlternate], held: false), .hotkeyDown(othersHeld: false), "either side")
+        XCTAssertEqual(input(55, [.maskControl, .maskAlternate, .maskCommand], held: true), .otherModifier)
+        XCTAssertEqual(input(58, [.maskControl, .maskAlternate, .maskCommand], held: false), .hotkeyDown(othersHeld: true))
+        XCTAssertEqual(input(59, .maskAlternate, held: true), .hotkeyUp)
+        XCTAssertNil(input(59, .maskAlternate, held: false))
+    }
+}
+
+final class TapGestureTests: XCTestCase {
+    func testATapCountsOnRelease() {
+        var gesture = TapGesture()
+        XCTAssertFalse(gesture.handle(.hotkeyDown(othersHeld: false), at: 0))
+        XCTAssertTrue(gesture.isHeld)
+        XCTAssertTrue(gesture.handle(.hotkeyUp, at: 0.1))
+        XCTAssertFalse(gesture.isHeld)
+        XCTAssertFalse(gesture.handle(.hotkeyDown(othersHeld: false), at: 5))
+        XCTAssertTrue(gesture.handle(.hotkeyUp, at: 5.4))
+    }
+
+    func testALongHoldIsNoTap() {
+        var gesture = TapGesture()
+        _ = gesture.handle(.hotkeyDown(othersHeld: false), at: 0)
+        XCTAssertFalse(gesture.handle(.hotkeyUp, at: 1.5))
+    }
+
+    func testAShortcutIsNoTap() {
+        var gesture = TapGesture()
+        _ = gesture.handle(.hotkeyDown(othersHeld: false), at: 0)
+        XCTAssertFalse(gesture.handle(.otherModifier, at: 0.1))
+        XCTAssertFalse(gesture.handle(.hotkeyUp, at: 0.2))
+        _ = gesture.handle(.hotkeyDown(othersHeld: true), at: 1)
+        XCTAssertFalse(gesture.handle(.hotkeyUp, at: 1.1))
+        // The next tap is one again.
+        _ = gesture.handle(.hotkeyDown(othersHeld: false), at: 2)
+        XCTAssertTrue(gesture.handle(.hotkeyUp, at: 2.1))
+    }
+
+    func testAnUnseenPressIsNoTap() {
+        var gesture = TapGesture()
+        XCTAssertFalse(gesture.handle(.hotkeyUp, at: 0))
     }
 }

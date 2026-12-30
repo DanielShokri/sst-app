@@ -7,7 +7,7 @@ import ParrotCore
 struct Parrot: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "parrot",
-        abstract: "Minimal macOS dictation daemon. Hold a key (fn by default), speak, release.",
+        abstract: "Minimal macOS dictation daemon. Tap a key (fn by default), speak, tap again.",
         version: AppBundle.version,
         subcommands: [Run.self, Setup.self, Doctor.self, Models.self, Install.self],
         defaultSubcommand: Run.self
@@ -32,9 +32,6 @@ struct Run: ParsableCommand {
     @Flag(name: .long, help: "Disable the on-screen recording overlay.")
     var noOverlay: Bool = false
 
-    @Option(name: .long, help: "Model id to use. Defaults to the recommended model.")
-    var model: String?
-
     @Option(
         name: .long,
         help: "How text is inserted: paste (default; borrows the clipboard and restores it) or type-unicode.",
@@ -56,10 +53,10 @@ struct Run: ParsableCommand {
 
     @Option(
         name: .long,
-        help: "Push-to-talk key for this run only, overriding Settings: \(HotkeyKey.allCases.map(\.rawValue).joined(separator: ", ")).",
+        help: "Hotkey for this run only, overriding Settings: \(hotkeyNames).",
         transform: parseHotkey
     )
-    var hotkey: HotkeyKey?
+    var hotkey: Hotkey?
 
     func run() throws {
         // The app and a foreground run would both paste every dictation.
@@ -73,7 +70,6 @@ struct Run: ParsableCommand {
                 debugHotkey: debugHotkey,
                 dumpWav: dumpWav,
                 noOverlay: noOverlay,
-                model: model,
                 injectMode: injectMode,
                 captureMode: capture,
                 hotkey: hotkey
@@ -116,7 +112,7 @@ struct Doctor: ParsableCommand {
 
 struct Models: ParsableCommand {
     static let configuration = CommandConfiguration(
-        abstract: "Manage transcription models.",
+        abstract: "Show or download the transcription model.",
         subcommands: [List.self, Download.self]
     )
 
@@ -127,10 +123,8 @@ struct Models: ParsableCommand {
     }
 
     struct Download: ParsableCommand {
-        @Argument(help: "Model id to download.") var id: String
-
         func run() throws {
-            try exiting { try ModelCommands.download(id) }
+            try exiting { try ModelCommands.download() }
         }
     }
 }
@@ -176,12 +170,16 @@ private func parseCaptureMode(_ raw: String) throws -> CaptureMode {
     return mode
 }
 
-/// `--hotkey`: a `HotkeyKey` by name.
-private func parseHotkey(_ raw: String) throws -> HotkeyKey {
-    guard let key = HotkeyKey(rawValue: raw) else {
-        throw ValidationError("expected one of: \(HotkeyKey.allCases.map(\.rawValue).joined(separator: ", "))")
+/// For `--hotkey`'s help and error.
+private let hotkeyNames = HotkeyKey.allCases.map(\.rawValue).joined(separator: ", ")
+    + ", or a combination such as control+option+space or f5"
+
+/// `--hotkey`: a `Hotkey` by name.
+private func parseHotkey(_ raw: String) throws -> Hotkey {
+    guard let hotkey = Hotkey(name: raw) else {
+        throw ValidationError("expected one of: \(hotkeyNames)")
     }
-    return key
+    return hotkey
 }
 
 /// Maps ParrotCore's `SilentExit` to an exit code. Any other error reaches

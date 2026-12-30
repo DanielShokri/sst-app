@@ -28,8 +28,7 @@ final class DictationController {
     private(set) var state: State = .idle
 
     private let capture: AudioCapture
-    /// Replaced by `replaceTranscriber` when the model changes (#43).
-    private var transcriber: Transcriber
+    private let transcriber: Transcriber
     private let processors: [TranscriptProcessor]
     private let observers: [DictationObserver]
     private let dumpWav: Bool
@@ -61,17 +60,34 @@ final class DictationController {
         self.context = context
     }
 
-    /// Uses `transcriber` from the next release on. A transcription already
-    /// running finishes with the one it started with.
-    func replaceTranscriber(_ transcriber: Transcriber) {
-        self.transcriber = transcriber
-    }
-
     func handle(_ event: HotkeyMonitor.Event) {
         switch event {
         case .pressed: press()
         case .released: release()
         case .cancelled: cancel()
+        case .toggled: toggle()
+        }
+    }
+
+    /// A recording started by a tap stops by itself after this many seconds
+    /// and is transcribed, in case the second tap is forgotten.
+    static let tapLimit: TimeInterval = 10 * 60
+    private var tapLimitTask: Task<Void, Never>?
+
+    /// Decided by whether a recording is really running, so a tap after one
+    /// that failed to start tries again.
+    private func toggle() {
+        if state == .recording {
+            release()
+            return
+        }
+        press()
+        guard state == .recording else { return }
+        tapLimitTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(Self.tapLimit * 1_000_000_000))
+            guard !Task.isCancelled, let self, self.state == .recording else { return }
+            Log.info("  recording reached \(Int(Self.tapLimit / 60)) minutes; stopping")
+            self.release()
         }
     }
 
@@ -90,6 +106,7 @@ final class DictationController {
     }
 
     func release() {
+        tapLimitTask?.cancel()
         let released = CFAbsoluteTimeGetCurrent()
         let samples: [Float]
         do {
@@ -133,7 +150,10 @@ final class DictationController {
                 let elapsed = transcribed - started
                 // Never log the transcript itself: the agent's log is a file on disk.
                 Log.info(String(format: "→ %.2fs · %d chars", elapsed, raw.text.count))
-                let transcript = processors.reduce(raw) { $1.process($0) }
+                var transcript = raw
+                for processor in processors {
+                    transcript = await processor.process(transcript)
+                }
                 let processed = CFAbsoluteTimeGetCurrent()
                 let delivered = Result { try delivery.deliver(transcript.text, focusAtStart: focus) }
                 let done = CFAbsoluteTimeGetCurrent()
@@ -168,6 +188,7 @@ final class DictationController {
     /// hotkey switch): stop capture and transcribe nothing.
     func cancel() {
         guard state == .recording else { return }
+        tapLimitTask?.cancel()
         capture.stop()
         focusAtStart = nil
         state = inFlight > 0 ? .transcribing : .idle

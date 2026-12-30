@@ -118,50 +118,28 @@ struct BirdBadge: View {
     }
 }
 
-/// Checkboxes for the languages the user speaks, in a popover so ticks stay
-/// open between clicks, which a menu can't do: the Mac's languages, the
-/// common ones, then More Languages (`Onboarding.languageMenu`).
-struct LanguageChecklist<Footer: View>: View {
-    let ticked: [String]
-    let toggle: (String) -> Void
-    @ViewBuilder var footer: () -> Footer
-    @State private var showsMore = false
-
-    private let menu = Onboarding.languageMenu(preferred: SpokenLanguage.preferredCodes())
+/// The spoken language: Automatic, Hebrew or English. A saved code the model
+/// doesn't know shows as Automatic, which is how it is treated.
+struct LanguageMenu: View {
+    /// Nil for Automatic.
+    @Binding var code: String?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 6) {
-                rows(menu.mac)
-                if !menu.mac.isEmpty { Divider().padding(.vertical, 2) }
-                rows(menu.common)
-                Divider().padding(.vertical, 2)
-                DisclosureGroup("More Languages", isExpanded: $showsMore) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        rows(menu.more)
-                    }
-                    .padding(.top, 6)
-                }
-                footer()
-            }
-            .padding(14)
-        }
-        .frame(width: 240, height: 340)
-    }
-
-    private func rows(_ codes: [String]) -> some View {
-        ForEach(codes, id: \.self) { code in
-            Toggle(SpokenLanguage.displayName(code), isOn: Binding(
-                get: { ticked.contains(code) },
-                set: { _ in toggle(code) }
-            ))
-            .toggleStyle(.checkbox)
+        PillMenu(title: name(SpokenLanguage.usable(code))) {
+            choice(nil)
+            Divider()
+            ForEach(SpokenLanguage.supported, id: \.self) { choice($0) }
         }
     }
-}
 
-extension LanguageChecklist where Footer == EmptyView {
-    init(ticked: [String], toggle: @escaping (String) -> Void) {
-        self.init(ticked: ticked, toggle: toggle, footer: { EmptyView() })
+    private func name(_ code: String?) -> String {
+        code.map { SpokenLanguage.displayName($0) } ?? "Automatic"
+    }
+
+    private func choice(_ value: String?) -> some View {
+        Toggle(name(value), isOn: Binding(
+            get: { SpokenLanguage.usable(code) == value },
+            set: { if $0 { code = value } }
+        ))
     }
 }

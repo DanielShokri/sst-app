@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// The onboarding window (#51): one page with the hotkey, the languages the
-/// user speaks, and both permissions, each with its own Allow button, so
+/// The onboarding window (#51): one page with the hotkey, the language, and
+/// both permissions, each with its own Allow button, so
 /// macOS never asks before the window has said why. Parrot.app opens it at
 /// launch until the user has been through it once (Get Started or closing
 /// it), and afterwards while a grant is missing. "Grant Permissions…" in the
@@ -57,11 +57,10 @@ enum OnboardingWindow {
             guard let store else { return }
             store.write(Onboarding.apply(
                 hotkey: model.hotkey,
-                languages: model.languages,
-                preferred: model.preferred,
+                language: model.language,
                 to: store.current
             ))
-            Log.info("onboarding done: hold \(model.hotkey.shortName); languages \(model.languages.joined(separator: ", "))")
+            Log.info("onboarding done: hotkey \(model.hotkey.name); language \(model.language ?? "automatic")")
             self.window?.close()
         }
         self.model = model
@@ -104,7 +103,7 @@ enum OnboardingWindow {
     }
 
     /// Closing the window by hand counts as done, like Get Started, without
-    /// saving the hotkey and languages shown. Quitting Parrot with the window
+    /// saving the hotkey and language shown. Quitting Parrot with the window
     /// open, or a relaunch after an update, does not.
     fileprivate static func closedByUser() {
         if let store, !store.current.onboarding.completed {
@@ -136,35 +135,23 @@ enum OnboardingWindow {
 @MainActor
 final class OnboardingModel: ObservableObject {
     @Published private(set) var state = PermissionState.current
-    @Published var hotkey: HotkeyKey
-    /// Ticked languages as codes, in the order ticked.
-    @Published private(set) var languages: [String]
+    @Published var hotkey: Hotkey
+    let mode: HotkeyMode
+    /// Nil for Automatic.
+    @Published var language: String?
 
-    let hotkeyChoices: [HotkeyKey]
-    let preferred: [String]
     var onGetStarted: (() -> Void)?
 
-    init(settings: Settings, preferred: [String] = SpokenLanguage.preferredCodes()) {
+    init(settings: Settings) {
         hotkey = settings.hotkey.key
-        hotkeyChoices = Onboarding.hotkeyChoices(current: settings.hotkey.key)
-        self.preferred = preferred
-        languages = Onboarding.initialLanguages(saved: settings.language.spoken, preferred: preferred)
+        mode = settings.hotkey.mode
+        language = SpokenLanguage.usable(settings.language.code)
     }
 
-    var canGetStarted: Bool { state.allGranted && !languages.isEmpty }
+    var canGetStarted: Bool { state.allGranted }
 
     func update(_ now: PermissionState) {
         if now != state { state = now }
-    }
-
-    func isTicked(_ code: String) -> Bool { languages.contains(code) }
-
-    func toggle(_ code: String) {
-        if let index = languages.firstIndex(of: code) {
-            languages.remove(at: index)
-        } else {
-            languages.append(code)
-        }
     }
 
     /// Runs `kind`'s steps, waiting for the microphone prompt's answer before
@@ -183,11 +170,10 @@ final class OnboardingModel: ObservableObject {
     func getStarted() { onGetStarted?() }
 }
 
-/// The page: the bird in a circle, the name, the hotkey and languages as
+/// The page: the bird in a circle, the name, the hotkey and language as
 /// pills (`Pill.swift`), the two permissions, and Get Started.
 struct OnboardingView: View {
     @ObservedObject var model: OnboardingModel
-    @State private var showsLanguages = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -195,27 +181,18 @@ struct OnboardingView: View {
             Text("Parrot")
                 .font(.system(size: 24, weight: .semibold))
                 .padding(.top, 16)
-            Text("Hold a key, speak, and let go.")
+            Text(model.mode == .tap ? "Tap a key, speak, and tap it again." : "Hold a key, speak, and let go.")
                 .foregroundStyle(.secondary)
                 .padding(.top, 4)
 
             Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 12) {
                 GridRow {
                     label("Hotkey")
-                    hotkeyMenu
+                    HotkeyPicker(hotkey: $model.hotkey, choices: Onboarding.hotkeyChoices, alignment: .leading)
                 }
                 GridRow {
-                    label("Languages")
-                    Button { showsLanguages.toggle() } label: {
-                        PillLabel(
-                            title: Onboarding.summary(model.languages.map { SpokenLanguage.displayName($0) }),
-                            chevron: true
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .popover(isPresented: $showsLanguages, arrowEdge: .bottom) {
-                        OnboardingLanguages(model: model)
-                    }
+                    label("Language")
+                    LanguageMenu(code: $model.language)
                 }
                 GridRow {
                     label("Microphone")
@@ -253,17 +230,6 @@ struct OnboardingView: View {
         Text(text).foregroundStyle(.secondary)
     }
 
-    private var hotkeyMenu: some View {
-        PillMenu(title: model.hotkey.displayName) {
-            ForEach(model.hotkeyChoices, id: \.self) { key in
-                Toggle(key.displayName, isOn: Binding(
-                    get: { model.hotkey == key },
-                    set: { if $0 { model.hotkey = key } }
-                ))
-            }
-        }
-    }
-
     @ViewBuilder
     private func permission(_ kind: Permissions.Kind, granted: Bool, action: String) -> some View {
         if granted {
@@ -276,14 +242,5 @@ struct OnboardingView: View {
                 // Filled, so the missing grants read as what to do next.
                 .buttonStyle(.primaryPill)
         }
-    }
-}
-
-/// The Languages popover, observing the model so ticks show as they change.
-private struct OnboardingLanguages: View {
-    @ObservedObject var model: OnboardingModel
-
-    var body: some View {
-        LanguageChecklist(ticked: model.languages, toggle: model.toggle)
     }
 }

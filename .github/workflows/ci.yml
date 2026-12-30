@@ -1,0 +1,44 @@
+# Tests every pull request on a Mac, then builds Parrot.app and attaches it to
+# the run as Parrot.zip. The app is ad-hoc signed: macOS asks before its first
+# launch, and forgets its permissions when a newer build replaces it.
+name: ci
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    # Its SDK has FoundationModels, which full cleanup uses on macOS 26.
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test
+        env:
+          PARROT_TEST_MODELS: "1"
+        run: swift test
+
+      - name: Update the app for real
+        run: scripts/test-update.sh
+
+      - name: Build Parrot.app
+        run: |
+          scripts/build-app.sh "0.0.0-dev.${GITHUB_RUN_NUMBER}"
+          # The packaged app starts, with its libraries, and knows its model.
+          build/Parrot.app/Contents/MacOS/parrot models list | grep "tinyasr-he-en"
+          ditto -c -k --keepParent build/Parrot.app Parrot.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Parrot
+          path: Parrot.zip
+          retention-days: 14

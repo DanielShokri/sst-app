@@ -82,3 +82,43 @@ struct Gesture {
         return nil
     }
 }
+
+/// Tells a tap on a modifier hotkey from everything else it is held for, for
+/// `HotkeyMode.tap`. Pure, so it is tested.
+///
+/// A tap is known only when the key goes up again: on the way down it may
+/// still be the start of ⌥C or ⌥-click. So a tap counts on release, when
+/// nothing else was pressed meanwhile and it was short.
+struct TapGesture {
+    /// Holding the key longer than this is not a tap.
+    static let maximumHold: TimeInterval = 1
+
+    private enum Phase: Equatable {
+        case idle
+        case down(since: TimeInterval)
+        /// Down as part of a shortcut: ignore it until release.
+        case ignoring
+    }
+
+    private var phase: Phase = .idle
+
+    var isHeld: Bool { phase != .idle }
+
+    /// Feed one edge at `time`. True when it completes a tap.
+    mutating func handle(_ input: Gesture.Input, at time: TimeInterval) -> Bool {
+        switch (phase, input) {
+        case (.idle, .hotkeyDown(let othersHeld)):
+            phase = othersHeld ? .ignoring : .down(since: time)
+        case (.down, .otherModifier):
+            phase = .ignoring
+        case (.down(let since), .hotkeyUp):
+            phase = .idle
+            return time - since <= Self.maximumHold
+        case (.ignoring, .hotkeyUp):
+            phase = .idle
+        default:
+            break
+        }
+        return false
+    }
+}

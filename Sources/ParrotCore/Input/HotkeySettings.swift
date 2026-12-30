@@ -1,25 +1,39 @@
 import CoreGraphics
 
-/// Push-to-talk key preferences (#42).
+/// Hotkey preferences (#42).
 ///
 /// The `settings.json` field for this feature; see `Settings`. Give each new
 /// field a default and decode it in `init(from:)` with
 /// `decodeIfPresent(…) ?? default`, so older files and `{}` still load.
 struct HotkeySettings: Codable, Equatable {
-    /// The modifier held to dictate. An unknown name decodes to the default.
-    var key: HotkeyKey = .fn
+    /// What to press to dictate. An unknown name decodes to the default.
+    var key = Hotkey.modifier(.fn)
+    /// How it is pressed. An unknown name decodes to the default.
+    var mode = HotkeyMode.tap
 
     init() {}
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let name = try c.decodeIfPresent(String.self, forKey: .key)
-        key = name.flatMap(HotkeyKey.init(rawValue:)) ?? .fn
+        key = name.flatMap(Hotkey.init(name:)) ?? .modifier(.fn)
+        mode = try c.decodeIfPresent(String.self, forKey: .mode).flatMap(HotkeyMode.init(rawValue:)) ?? .tap
     }
 }
 
-/// The modifiers Parrot can use as its push-to-talk key (ADR-003). The raw
-/// value is the name in `settings.json` and for `--hotkey`.
+/// How the hotkey starts and stops a recording (ADR-003).
+enum HotkeyMode: String, Codable, CaseIterable, Sendable {
+    /// Tap to start, tap again to stop.
+    case tap
+    /// Hold while speaking.
+    case hold
+
+    /// For the menu bar and log lines: "tap fn to dictate".
+    var verb: String { rawValue }
+}
+
+/// The single modifiers Parrot can use as its hotkey (ADR-003). The
+/// raw value is the name in `settings.json` and for `--hotkey`.
 public enum HotkeyKey: String, Codable, CaseIterable, Sendable {
     case fn
     case leftOption = "left-option"
@@ -77,14 +91,17 @@ public enum HotkeyKey: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    /// The device-independent flag this key sets. Left and right share it.
-    var flag: CGEventFlags {
+    /// Which modifier this key is. Left and right share it.
+    var modifier: HotkeyModifiers {
         switch self {
-        case .fn: return .maskSecondaryFn
-        case .leftOption, .rightOption: return .maskAlternate
-        case .leftCommand, .rightCommand: return .maskCommand
-        case .leftControl, .rightControl: return .maskControl
-        case .leftShift, .rightShift: return .maskShift
+        case .fn: return .fn
+        case .leftOption, .rightOption: return .option
+        case .leftCommand, .rightCommand: return .command
+        case .leftControl, .rightControl: return .control
+        case .leftShift, .rightShift: return .shift
         }
     }
+
+    /// The device-independent flag this key sets. Left and right share it.
+    var flag: CGEventFlags { modifier.flags }
 }

@@ -18,11 +18,11 @@ public struct Check {
 public enum DoctorReport {
     /// `hotkey` is the key in use, nil for the one saved in settings.json.
     /// The fn mapping matters only when that key is fn (#42).
-    public static func run(hotkey: HotkeyKey? = nil) -> [Check] {
+    public static func run(hotkey: Hotkey? = nil) -> [Check] {
         // Doctor runs from the command line, on the main thread.
         let key = hotkey ?? MainActor.assumeIsolated { SettingsStore().current.hotkey.key }
         var checks = [checkMicrophone(), checkAccessibility()]
-        if key == .fn { checks.append(checkFnKeyMapping()) }
+        if key == .modifier(.fn) { checks.append(checkFnKeyMapping()) }
         checks.append(checkModelCache())
         return checks
     }
@@ -37,14 +37,7 @@ public enum DoctorReport {
             return Check(
                 name: name,
                 status: .warn("resolves to \(resolved), under ~/Documents or iCloud"),
-                remediation: "make \(Paths.appSupport.path) a real folder, then `parrot models download <id>`"
-            )
-        }
-        if WhisperKitTranscriber.hasLegacyModels() {
-            return Check(
-                name: name,
-                status: .warn("models still in \(Paths.legacyModels.path)"),
-                remediation: "run `parrot setup` to move them"
+                remediation: "make \(Paths.appSupport.path) a real folder, then `parrot models download`"
             )
         }
         return Check(name: name, status: .ok, remediation: nil)

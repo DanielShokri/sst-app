@@ -1,21 +1,18 @@
 import Foundation
 
-enum Engine: String, Codable {
-    case whisperKit
-    case parakeet
-}
-
-package struct TranscriptionModel: Codable {
+/// The speech model: its files' size and the languages it hears. Parrot runs
+/// one, tinyasr; `TinyASRFile` lists what it downloads.
+package struct TranscriptionModel: Equatable, Sendable {
     package let id: String
     let displayName: String
-    let engine: Engine
-    /// Engine-specific identifier (e.g. "openai_whisper-base.en" for WhisperKit).
-    let whisperKitID: String?
     let sizeMB: Int
+    /// ISO 639-1 codes.
     let languages: [String]
-    let recommended: Bool
-}
 
-struct ModelsManifest: Codable {
-    let models: [TranscriptionModel]
+    package static let tinyASR = TranscriptionModel(
+        id: "tinyasr-he-en",
+        displayName: "tinyasr",
+        sizeMB: 77,
+        languages: ["he", "en"]
+    )
 }

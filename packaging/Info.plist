@@ -11,7 +11,7 @@
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.humanitas.parrot</string>
+	<string>io.github.danielshokri.sst-app</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -31,8 +31,22 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © Humanitas Labs. MIT License.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Parrot records while you hold the dictation key and turns your speech into text on this Mac. Audio never leaves it.</string>
-	<!-- No Sparkle keys: with no SUFeedURL, in-app updates stay off (Updater.swift).
-	     Upstream Parrot's feed would replace this app with upstream's. -->
+	<string>Parrot records while you dictate and turns your speech into text on this Mac. Audio never leaves it.</string>
+	<key>SUAutomaticallyUpdate</key>
+	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/DanielShokri/sst-app/releases/latest/download/appcast.xml</string>
+	<!-- Public half of the update key. The private half is in release-keys.enc;
+	     release.yml checks that they match. -->
+	<key>SUPublicEDKey</key>
+	<string>0zkRbU9gcsHwlYNY3uLRnN8Mg9gHuGUaoQFNNkEIeiA=</string>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>14400</integer>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 </dict>
 </plist>

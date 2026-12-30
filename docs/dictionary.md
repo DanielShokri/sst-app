@@ -13,31 +13,15 @@ The file is `~/.config/parrot/dictionary` (or `$XDG_CONFIG_HOME/parrot/dictionar
 Word          Replaces
 Vercel        Versailles, Vercell, ver cell
 Omnigraph     omni graph, omnigraf
-WhisperKit    whisper kit
+GitHub        git hub
 Parakeet
 ```
 
 Each line is one word, spelled the way you want it, and optionally what the model writes instead of it. Separate the two columns with a tab or two or more spaces; the columns don't need to line up. A single space belongs to the word, so `Claude Code` is one entry. Replaces is a comma-separated list and may be left out, as for `Parakeet`. Blank lines, lines starting with `#`, and the `Word  Replaces` header are ignored.
 
-Every word is a canonical spelling: written in any casing, it is rewritten to yours, so `whisperkit` becomes `WhisperKit`. Each item in its Replaces list is rewritten to the word. Use Replaces for words the model splits or mishears.
+Every word is a canonical spelling: written in any casing, it is rewritten to yours, so `github` becomes `GitHub`. Each item in its Replaces list is rewritten to the word. Use Replaces for words the model splits or mishears.
 
 The rewrite runs on every transcript. It matches whole words only (`api` never changes `rapid`), ignores case, and works in any script. When two entries match at the same place, the longer one wins. Each word is rewritten at most once, so one entry's output never feeds another, and the word is inserted exactly as written. An item in a Replaces list takes precedence over the same text as a word of its own. However many entries you add, they cost nothing noticeable, because they rewrite the finished text and never reach the model.
-
-## Example sentences
-
-An example sentence is what Whisper reads as the speech just before yours, which biases it toward your spellings. It lives in `~/.config/parrot/settings.json` under `dictionary.examples`, one sentence per language, keyed by language code (`en`, `pt-BR`):
-
-```json
-{
-  "dictionary": {
-    "examples": {
-      "en": "I pushed the WhisperKit fix and checked the Vercel dashboard before the review."
-    }
-  }
-}
-```
-
-Write it the way you dictate: "I need to review the pull requests before the merge" works; "I am a developer who uses technical terms" does not, and neither does a bare list of words. One sentence is enough: Whisper reads it before every dictation, so it adds time on `whisper-base.en`: about 35–40 ms for a 9-word sentence and 85–100 ms for a 19-word one. Parrot only uses the sentence for the language being spoken, because a sentence in the wrong language pulls the model into that language. The English-only models (the default `whisper-base.en` and `whisper-small.en`) use the English sentence. A multilingual model uses the sentence for the Language chosen in Settings, or in Automatic, the sentence for the language it detects in each dictation.
 
 ## Edits and mistakes
 

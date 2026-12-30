@@ -9,7 +9,7 @@ Last updated: `2026.09.27`
 - **No transcript text at rest.** Logs record timings and character counts. Stats record counts. The dictionary is the only user-authored text Parrot stores.
 - **Fixed locations.** `~/.config/parrot/` holds settings and the dictionary (ADR-002). `~/Library/Application Support/parrot/` holds models and stats. `~/Library/Logs/parrot/` holds daemon logs. `~/Library/Caches/parrot/` holds `--dump-wav` captures. `Paths` defines them all.
 - **Owner-only.** Directories are 0700 and files 0600. Existing symlinks are refused, and new files are created with `O_EXCL | O_NOFOLLOW`.
-- **Models are downloaded into Application Support** by passing an explicit `downloadBase` to WhisperKit.
+- **Models are downloaded into Application Support**.
 
 ## 2. Rationale
 

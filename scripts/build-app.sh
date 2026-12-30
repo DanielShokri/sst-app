@@ -18,7 +18,9 @@
 # builds. Without an identity the app is ad-hoc signed and every build is a
 # new identity; the script says so.
 #
-#   PARROT_SIGN_IDENTITY   signing identity (default: the keychain's Developer ID)
+#   PARROT_SIGN_IDENTITY   signing identity (default: the keychain's Developer ID),
+#                          a name or a SHA-1. A self-signed one keeps the
+#                          grants too (scripts/import-certificate.sh)
 #   PARROT_TIMESTAMP=none  skip the secure timestamp (local builds, offline);
 #                          notarization needs it, so releases leave this unset
 #   PARROT_BUILD_DIR       output directory (default: build)
@@ -51,7 +53,14 @@ ditto "$(dirname "$BIN")/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.fr
 cp packaging/Info.plist "$APP/Contents/Info.plist"
 plutil -replace CFBundleShortVersionString -string "$VERSION" "$APP/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$VERSION" "$APP/Contents/Info.plist"
+# For scripts/test-update.sh: updates from this machine, under a test key.
+if [ -n "${PARROT_FEED_URL:-}" ]; then
+    plutil -replace SUFeedURL -string "$PARROT_FEED_URL" "$APP/Contents/Info.plist"
+    plutil -replace SUPublicEDKey -string "$PARROT_UPDATE_KEY" "$APP/Contents/Info.plist"
+    plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$APP/Contents/Info.plist"
+fi
 printf 'APPL????' > "$APP/Contents/PkgInfo"
+cp Vendor/tinyasr-LICENSE "$APP/Contents/Resources/tinyasr-LICENSE"
 
 # SwiftPM's resource bundles (swift-transformers' fallback tokenizer
 # configs, swift-crypto's privacy manifest) are left out, as they were from
@@ -71,15 +80,29 @@ iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 rm -rf "$ICONSET"
 
 TIMESTAMP="--timestamp"
+RUNTIME="--options runtime"
 [ "${PARROT_TIMESTAMP:-}" = "none" ] && TIMESTAMP="--timestamp=none"
 
 if [ -n "$IDENTITY" ]; then
     echo "→ signing as $IDENTITY"
     SIGN_AS="$IDENTITY"
+    case "$IDENTITY" in
+    "Developer ID Application"*) ;;
+    *)
+        # A self-signed certificate has no team, and the hardened runtime loads
+        # only libraries of the app's own team: Sparkle would not load.
+        RUNTIME=""
+        TIMESTAMP="--timestamp=none"
+        ;;
+    esac
 else
     echo "! no Developer ID Application identity; ad-hoc signing."
     echo "  Permissions will not survive the next build, and the app can't be notarized."
     SIGN_AS="-"
+    # The hardened runtime loads only libraries signed by the app's own team.
+    # An ad-hoc signature has no team, so Sparkle would not load and the app
+    # would not start.
+    RUNTIME=""
     TIMESTAMP="--timestamp=none"
 fi
 
@@ -92,13 +115,13 @@ for nested in \
     "$SPARKLE/Autoupdate" \
     "$SPARKLE/Updater.app" \
     "$APP/Contents/Frameworks/Sparkle.framework"; do
-    codesign --force --options runtime $TIMESTAMP --preserve-metadata=entitlements \
+    codesign --force $RUNTIME $TIMESTAMP --preserve-metadata=entitlements \
         --sign "$SIGN_AS" "$nested"
 done
-codesign --force --options runtime $TIMESTAMP \
+codesign --force $RUNTIME $TIMESTAMP \
     --entitlements packaging/Parrot.entitlements \
     --sign "$SIGN_AS" "$APP"
 
 codesign --verify --deep --strict --verbose=2 "$APP"
-echo "  designated requirement: $(codesign -d -r- "$APP" 2>&1 | sed -n 's/^designated => //p')"
+echo "  designated requirement: $(codesign -d -r- "$APP" 2>&1 | sed -n 's/^[# ]*designated => //p')"
 echo "$APP"

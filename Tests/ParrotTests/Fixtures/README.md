@@ -1,0 +1,1 @@
+`hebrew.wav` and `english.wav` are recordings from the test split of [FLEURS](https://huggingface.co/datasets/google/fleurs) (Google), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `TinyASRTests` transcribes them.

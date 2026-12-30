@@ -6,20 +6,23 @@ let package = Package(
     platforms: [.macOS(.v14)],
     dependencies: [
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.3.0"),
-        // WhisperKit, renamed argmax-oss-swift. 1.1.0 is the first release with
-        // argmax-oss-swift#514: before it, any transcription with promptTokens
-        // came back empty, which the dictionary's example sentence relies on.
-        .package(url: "https://github.com/argmaxinc/argmax-oss-swift.git", from: "1.1.0"),
         // In-app updates (#50). A binary framework: scripts/build-app.sh
         // embeds it in Parrot.app/Contents/Frameworks and signs it.
         .package(url: "https://github.com/sparkle-project/Sparkle.git", from: "2.6.0"),
     ],
     targets: [
+        // tinyasr's C library, prebuilt for Apple silicon by
+        // scripts/build-tinyasr.sh, and a Swift wrapper around it.
+        .binaryTarget(name: "CTinyASR", path: "Vendor/CTinyASR.xcframework"),
+        .target(name: "TinyASR", dependencies: ["CTinyASR"]),
+        // Unpacks tinyasr's gzipped model files.
+        .target(name: "CGunzip", linkerSettings: [.linkedLibrary("z")]),
         // All behaviour: capture, hotkey, transcription, pipeline, settings, UI.
         .target(
             name: "ParrotCore",
             dependencies: [
-                .product(name: "WhisperKit", package: "argmax-oss-swift"),
+                "TinyASR",
+                "CGunzip",
                 .product(name: "Sparkle", package: "Sparkle"),
             ]
         ),
@@ -31,8 +34,8 @@ let package = Package(
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ]
         ),
-        // Developer benchmarks (#49, #52), not shipped in Parrot.app:
-        // swift run -c release parrot-bench transcription|capture ...
+        // Developer benchmark (#52), not shipped in Parrot.app:
+        // swift run -c release parrot-bench ...
         .executableTarget(
             name: "parrot-bench",
             dependencies: [
@@ -43,7 +46,9 @@ let package = Package(
         // Unit tests against ParrotCore.
         .testTarget(
             name: "ParrotTests",
-            dependencies: ["ParrotCore"]
+            dependencies: ["ParrotCore", "TinyASR"],
+            // Read from the source tree, by path.
+            exclude: ["Fixtures"]
         ),
         // Unit tests for the benchmarks' pure parts.
         .testTarget(

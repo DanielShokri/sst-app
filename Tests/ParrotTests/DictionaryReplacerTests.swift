@@ -106,7 +106,7 @@ final class DictionaryReplacerTests: XCTestCase {
     func testTemplateWorks() throws {
         let dictionary = try UserDictionary.parse(Data(UserDictionary.template.utf8))
         let replacer = DictionaryReplacer(dictionary)
-        XCTAssertEqual(replacer.apply(to: "try whisper kit and whisperkit"), "try WhisperKit and WhisperKit")
+        XCTAssertEqual(replacer.apply(to: "try git hub and github"), "try GitHub and GitHub")
         XCTAssertEqual(replacer.apply(to: "a post hoc check"), "a post hoc check")
         XCTAssertNil(dictionary.example(for: "en"))
     }
@@ -116,7 +116,8 @@ final class DictionaryReplacerTests: XCTestCase {
         let file = dir.url.appendingPathComponent("dictionary")
         try "PostHog\n".write(to: file, atomically: true, encoding: .utf8)
         let processor = DictionaryProcessor(store: DictionaryStore(file: file, log: { _ in }))
-        XCTAssertEqual(processor.process(Transcript(text: "open posthog")), Transcript(text: "open PostHog"))
+        let processed = processor.process(Transcript(text: "open posthog"))
+        XCTAssertEqual(processed, Transcript(text: "open PostHog"))
     }
 }
 

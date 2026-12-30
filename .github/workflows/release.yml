@@ -1,0 +1,65 @@
+# Publishes a new version whenever something is merged into main. Every
+# installed Parrot finds it within hours and updates itself.
+#
+# The release holds Parrot.zip for a first install, and the update: a signed
+# Parrot-<version>.zip with appcast.xml, which the app reads from
+# releases/latest/download/appcast.xml (SUFeedURL in packaging/Info.plist).
+#
+# Needs one repository secret, under Settings ▸ Secrets and variables ▸ Actions:
+#   RELEASE_PASSPHRASE   opens packaging/release-keys.enc, which holds the
+#                        signing certificate and the update key
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "site/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      VERSION: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Open the release keys
+        env:
+          RELEASE_PASSPHRASE: ${{ secrets.RELEASE_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          [ -n "$RELEASE_PASSPHRASE" ] || { echo "::error::the RELEASE_PASSPHRASE secret is not set"; exit 1; }
+          mkdir -m 700 "$RUNNER_TEMP/keys"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -base64 -A \
+            -pass env:RELEASE_PASSPHRASE -in packaging/release-keys.enc | tar -x -C "$RUNNER_TEMP/keys"
+          # An app holding another key would refuse this update.
+          [ "$(swift scripts/update-public-key.swift < "$RUNNER_TEMP/keys/sparkle.key")" = \
+            "$(plutil -extract SUPublicEDKey raw packaging/Info.plist)" ]
+
+      - name: Test
+        run: swift test
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          export PARROT_SIGN_IDENTITY="$(scripts/import-certificate.sh "$RUNNER_TEMP/keys")"
+          scripts/build-app.sh "$VERSION"
+          build/Parrot.app/Contents/MacOS/parrot --version
+          scripts/make-appcast.sh build/Parrot.app "$RUNNER_TEMP/keys/sparkle.key" \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION" dist
+          rm -rf "$RUNNER_TEMP/keys"
+          cp "dist/Parrot-$VERSION.zip" dist/Parrot.zip
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Parrot $VERSION" --generate-notes \
+            "dist/Parrot.zip" "dist/Parrot-$VERSION.zip" dist/appcast.xml
