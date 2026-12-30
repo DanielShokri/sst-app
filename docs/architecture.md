@@ -31,14 +31,14 @@ Daber is a macOS menu-bar dictation app. Hold a key, speak, release, and the tra
 2. **On-device.** No network calls for transcription. Audio never leaves the machine.
 3. **Minimal surface.** A menu-bar item, a small recording pill, and one settings window. No dock icon, no main window.
 4. **Your words.** A custom dictionary fixes the names and terms the model gets wrong.
-5. **Trustworthy by construction.** Transcript text is never written to logs or disk. The app is signed with one certificate, so permissions survive updates.
+5. **Trustworthy by construction.** Transcript text is never written to logs, and to disk only in the history (ADR-006). The app is signed with one certificate, so permissions survive updates.
 6. **One small model.** tinyasr, behind a protocol another engine could implement.
 
 ### 1.2 — Non-goals
 
 - Cross-platform. Daber depends on CoreML and the Apple Neural Engine.
 - Cloud transcription providers.
-- Transcript history or search. Stats keep counts only.
+- Searching or syncing the history. Stats keep counts only.
 - Meeting recording and diarization. They may come later as a separate mode.
 
 ## 2. Targets
@@ -119,13 +119,17 @@ Sources/DaberCore/
     DictionarySettings.swift    example sentences, for an engine that conditions on text; tinyasr ignores them
     DictionaryProcessor.swift   the replacement pass
     DictionaryContext.swift     the example sentence for the active language, as the prompt
+  History/
+    HistoryStore.swift          the latest dictations, in one owner-only file (ADR-006)
+    HistorySettings.swift
   Stats/
     StatsRecorder.swift         counts only, as a DictationObserver
   UI/
     MenuBarController.swift
     RecordingOverlay.swift
     OnboardingWindow.swift      hotkey, language and both permissions on one page; follows the grants live
-    SettingsWindow.swift        the Settings window: header, General and Transcription on one page, laid out by hand
+    HistoryWindow.swift         the history: read, copy, delete
+    SettingsWindow.swift        the Settings window: header, General, Transcription and After dictating on one page, laid out by hand
     Pill.swift                  the pill buttons and menus, the Daber mark and the language menu shared with the onboarding window
     Sections/                   one view per settings section
 
@@ -200,11 +204,11 @@ Every location comes from `Paths`. No other code builds a path.
 | Location | Contents |
 |---|---|
 | `~/.config/daber/` | `settings.json`, `dictionary` (a plain-text table; see [dictionary.md](dictionary.md)): what the user edits and may keep in dotfiles. `$XDG_CONFIG_HOME/daber/` when that is set |
-| `~/Library/Application Support/daber/` | `models/`, `stats.json`: downloaded data and machine state |
+| `~/Library/Application Support/daber/` | `models/`, `history.json`, `stats.json`: downloaded data, the latest dictations and machine state |
 | `~/Library/Logs/daber/` | daemon logs, owner-only; timings and lengths, never transcript text |
 | `~/Library/Caches/daber/` | `--dump-wav` debug captures, owner-only |
 
-Uninstall removes logs and caches. It leaves config and models, so a reinstall keeps the dictionary and does not download the models again.
+Uninstall removes logs and caches. It leaves config, models and the history, so a reinstall keeps the dictionary and does not download the models again.
 
 ## 7. Startup and failure
 
@@ -214,7 +218,7 @@ Everything after the checks happens behind the menu-bar icon, so the app is neve
 
 ## 8. Rules
 
-1. Never write transcript text to logs, disk, or stats. The dictionary is the only user-authored text Daber stores.
+1. Never write transcript text to logs or stats. On disk it goes only into the history (`HistoryStore`).
 2. Every on-disk location comes from `Paths`.
 3. Every persistent preference lives in `Settings` and changes through `SettingsStore`. No `UserDefaults`, no plist flags. The one exception is state Sparkle owns (last check time, the user's auto-install choice), which Sparkle keeps in the `io.github.danielshokri.sst-app` defaults domain.
 4. New behaviour after transcription is a `TranscriptProcessor` or a `DictationObserver`, not an edit to `DictationController`.

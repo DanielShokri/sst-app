@@ -1,12 +1,12 @@
 # ADR-004 :: Local data and privacy
 
-Last updated: `2026.09.27`
+Last updated: `2026.12.30`
 
-> Transcript text is never written to logs, disk, or stats. Everything Daber keeps lives in fixed, owner-only locations: settings and the dictionary in `~/.config/daber`, models and stats in Application Support, logs in Logs, debug captures in Caches.
+> Transcript text is never written to logs or stats, and to disk only as the history the user can turn off (ADR-006). Everything Daber keeps lives in fixed, owner-only locations: settings and the dictionary in `~/.config/daber`, models and stats in Application Support, logs in Logs, debug captures in Caches.
 
 ## 1. Decision
 
-- **No transcript text at rest.** Logs record timings and character counts. Stats record counts. The dictionary is the only user-authored text Daber stores.
+- **No transcript text at rest outside the history.** Logs record timings and character counts. Stats record counts. The dictionary and the history are the only user text Daber stores.
 - **Fixed locations.** `~/.config/daber/` holds settings and the dictionary (ADR-002). `~/Library/Application Support/daber/` holds models and stats. `~/Library/Logs/daber/` holds daemon logs. `~/Library/Caches/daber/` holds `--dump-wav` captures. `Paths` defines them all.
 - **Owner-only.** Directories are 0700 and files 0600. Existing symlinks are refused, and new files are created with `O_EXCL | O_NOFOLLOW`.
 - **Models are downloaded into Application Support**.
@@ -26,5 +26,4 @@ Models went to `~/Documents/huggingface`, the swift-transformers default. That t
 
 ## 4. When to Revisit
 
-- If Daber adds transcript history as a feature, it needs an explicit opt-in, a stated location, and its own ADR.
 - If the app becomes sandboxed, the locations move into the container.

@@ -72,7 +72,10 @@ public enum Daemon {
         // Before the menu, which shows "Check for Updates…" only when running.
         if AppLaunch.isApp { Updater.start() }
         let menuBar = MenuBarController(modelID: TranscriptionModel.tinyASR.id)
-        let settingsWindow = SettingsWindow(store: settings)
+        let history = HistoryStore()
+        let historyWindow = HistoryWindow(history: history, settings: settings)
+        menuBar.onOpenHistory = { historyWindow.show() }
+        let settingsWindow = SettingsWindow(store: settings, showHistory: { historyWindow.show() })
         menuBar.onOpenSettings = { settingsWindow.show() }
         menuBar.setHotkey(monitor.key, mode: monitor.mode)
         // Daber.app sets up the hotkey, languages and permissions, and
@@ -122,7 +125,13 @@ public enum Daemon {
             processors: [cleanup, DictionaryProcessor(store: dictionary)],
             observers: observers,
             dumpWav: options.dumpWav,
-            delivery: TextDelivery(mode: options.injectMode),
+            delivery: TextDelivery(
+                mode: options.injectMode,
+                copies: { settings.current.delivery.copyToClipboard },
+                onDelivered: { text in
+                    if settings.current.history.enabled { history.add(text) }
+                }
+            ),
             context: dictionaryContext
         )
 

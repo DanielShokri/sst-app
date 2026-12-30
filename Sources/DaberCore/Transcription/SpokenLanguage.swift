@@ -17,4 +17,10 @@ package enum SpokenLanguage {
         guard let name = locale.localizedString(forLanguageCode: code) else { return code }
         return name.prefix(1).uppercased() + name.dropFirst()
     }
+
+    /// Whether `text` reads from the right: its first letter is Hebrew.
+    static func isRightToLeft(_ text: String) -> Bool {
+        text.unicodeScalars.first { $0.properties.isAlphabetic }
+            .map { (0x0590...0x05FF).contains($0.value) || (0xFB1D...0xFB4F).contains($0.value) } ?? false
+    }
 }

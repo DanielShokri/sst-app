@@ -1,8 +1,9 @@
 /// The value that flows from the transcriber through each
 /// `TranscriptProcessor` to delivery.
 ///
-/// Holds the user's words. Never log it, write it to disk, or keep it after
-/// delivery; observers get counts and timings (`DictationResult`) instead.
+/// Holds the user's words. Never log it. `HistoryStore` is the only place that
+/// keeps it after delivery; observers get counts and timings
+/// (`DictationResult`) instead.
 package struct Transcript: Equatable, Sendable {
     package var text: String
     /// Where the transcriber spent its time, when the engine reports it.
