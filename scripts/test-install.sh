@@ -27,13 +27,16 @@ opens() {
 
 mkdir "$WORK/www"
 ditto -c -k --keepParent "$BUILT" "$WORK/www/Daber.zip"
-python3 -m http.server "$PORT" --directory "$WORK/www" >/dev/null 2>&1 &
+# Bound to 127.0.0.1: on any address, the server first looks up the machine's
+# own name, which can take minutes.
+python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$WORK/www" >/dev/null 2>&1 &
 SERVER=$!
 trap 'kill $SERVER; pkill -f "^$APP/" || true' EXIT
+curl -fsS --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null "http://127.0.0.1:$PORT/Daber.zip"
 
 grep -q 'certificate leaf = H"[0-9a-f]\{40\}"' install.sh
-sed -e "s|$RELEASE|http://localhost:$PORT|" -e 's| and certificate leaf = H"[0-9a-f]*"||' install.sh > "$WORK/install.sh"
-grep -q "localhost" "$WORK/install.sh"
+sed -e "s|$RELEASE|http://127.0.0.1:$PORT|" -e 's| and certificate leaf = H"[0-9a-f]*"||' install.sh > "$WORK/install.sh"
+grep -q "127.0.0.1" "$WORK/install.sh"
 
 ditto "$BUILT" "$OLD"
 bash < "$WORK/install.sh"
@@ -49,7 +52,7 @@ pkill -f "^$APP/"; sleep 1; rm -rf "$APP"
 # The tap as it will be after this change is merged.
 git init -q -b main "$WORK/tap"
 cp -R Casks "$WORK/tap/"
-sed -i '' "s|$RELEASE|http://localhost:$PORT|" "$WORK/tap/Casks/daber.rb"
+sed -i '' "s|$RELEASE|http://127.0.0.1:$PORT|" "$WORK/tap/Casks/daber.rb"
 git -C "$WORK/tap" add .
 git -C "$WORK/tap" -c user.name=ci -c user.email=ci@localhost commit -qm tap
 brew tap danielshokri/daber "$WORK/tap"
