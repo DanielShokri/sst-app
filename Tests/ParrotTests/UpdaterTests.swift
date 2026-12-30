@@ -35,16 +35,14 @@ final class UpdaterTests: XCTestCase {
         XCTAssertNotNil(Updater.configurationProblem(info: info(version: "0.1.0", feed: "not a url")))
     }
 
-    func testThePackagedInfoPlistPointsAtTheReleaseFeed() throws {
+    func testThePackagedInfoPlistLeavesUpdatesOff() throws {
         // packaging/Info.plist, found from this file: Tests/ParrotTests/ → repo root.
+        // This copy has no release feed; upstream's would replace it with upstream's app.
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let data = try Data(contentsOf: root.appendingPathComponent("packaging/Info.plist"))
-        let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
-        XCTAssertEqual(plist["SUFeedURL"] as? String, feed)
-        XCTAssertEqual(plist["SUEnableAutomaticChecks"] as? Bool, true)
-        XCTAssertEqual(plist["SUScheduledCheckInterval"] as? Int, 86400)
-        XCTAssertEqual(plist["SURequireSignedFeed"] as? Bool, true)
-        XCTAssertEqual(plist["SUVerifyUpdateBeforeExtraction"] as? Bool, true)
-        XCTAssertNotNil(plist["SUPublicEDKey"] as? String)
+        var plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        plist["CFBundleVersion"] = "1.0.0"
+        XCTAssertNil(plist["SUFeedURL"])
+        XCTAssertEqual(Updater.configurationProblem(info: plist), "no SUFeedURL")
     }
 }
